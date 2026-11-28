@@ -34,17 +34,6 @@
   --bgsize: 30px 30px;
 }
 
-/* Средневековье: пергамент, чернила, двойные рамки, засечки */
-:root[data-theme="medieval"] {
-  --bg: #d8c6a0; --card: #efe3c3; --solid: #efe3c3; --text: #35230f; --muted: #6f5a3a; --line: #a98f5a;
-  --accent: #8b1e1e; --accent-soft: #e2cf9d; --on-accent: #fdf3dc;
-  --ok: #4b6b2a; --on-ok: #fdf3dc; --over: #b7791f; --danger: #a31515;
-  --shadow: 0 2px 4px rgba(60, 40, 10, .22);
-  --font: "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
-  --r: 4px; --rs: 3px; --bw: 3px; --bs: double;
-  --bgimg: radial-gradient(ellipse at 15% 8%, rgba(255, 255, 255, .28), transparent 55%), radial-gradient(ellipse at 90% 95%, rgba(90, 60, 20, .20), transparent 55%);
-}
-
 /* Космос: глубокая синева, звёзды, фиолетовое свечение */
 :root[data-theme="space"] {
   --bg: #050816; --card: rgba(18, 22, 54, .80); --solid: #0d1130; --text: #e8ecff; --muted: #939cce; --line: #2a3270;
@@ -60,16 +49,6 @@
     radial-gradient(ellipse at 85% 0%, rgba(120, 80, 255, .28), transparent 55%),
     radial-gradient(ellipse at 0% 100%, rgba(0, 160, 255, .18), transparent 50%);
   --bgsize: 260px 220px, 260px 220px, 260px 220px, 260px 220px, auto, auto;
-}
-
-/* Природа: мягкая зелень, крупные скругления */
-:root[data-theme="nature"] {
-  --bg: #e4eed9; --card: #f8fbf2; --solid: #f8fbf2; --text: #1d3324; --muted: #587262; --line: #cbd9bd;
-  --accent: #2e7d4f; --accent-soft: #dcebd6; --on-accent: #ffffff;
-  --ok: #26864d; --on-ok: #ffffff; --over: #d99a1f; --danger: #c2410c;
-  --shadow: 0 1px 3px rgba(40, 80, 40, .10);
-  --r: 22px; --rs: 14px;
-  --bgimg: radial-gradient(ellipse at 100% 0%, rgba(120, 190, 120, .35), transparent 50%), radial-gradient(ellipse at 0% 100%, rgba(200, 220, 140, .45), transparent 55%);
 }
 
 /* ============ База ============ */
@@ -273,6 +252,18 @@ label.f { display: block; margin: 12px 0 4px; font-size: 13px; color: var(--mute
 .wdchips button.on { background: var(--accent); color: var(--on-accent); }
 .preview { margin-top: 12px; padding: 10px 12px; border-radius: var(--rs); background: var(--accent-soft); font-size: 14px; }
 .preview.err { color: var(--danger); }
+
+/* ============ Выходные и значки ============ */
+.cd.off .cn { border: 2px dashed var(--muted); color: var(--muted); }
+.mk.off { border: 2px dashed var(--muted); }
+.kv span.offm { color: var(--muted); font-size: 12px; font-weight: 600; margin-left: 4px; }
+.namerow { display: flex; gap: 8px; align-items: stretch; }
+.namerow input { flex: 1; min-width: 0; }
+.iconbtn { width: 48px; flex: none; border-radius: var(--rs); border: 1px solid var(--line); background: var(--bg); font-size: 22px; }
+.iconbtn.empty { color: var(--muted); }
+.emscroll { max-height: 46vh; overflow: auto; margin: 4px -4px 0; padding: 0 4px; }
+.emgrid { display: flex; flex-wrap: wrap; gap: 4px; }
+.emgrid button { width: 42px; height: 42px; font-size: 22px; border-radius: var(--rs); background: var(--accent-soft); }
 
 #toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(var(--nav-h) + 20px + env(safe-area-inset-bottom)); z-index: 50;
   background: #25283a; color: #fff; padding: 10px 14px; border-radius: var(--rs); display: none; align-items: center; gap: 12px; max-width: 92vw; font-size: 14px; }

@@ -63,21 +63,37 @@
   }
 
   /* ---------- один день ---------- */
+  // выходной: state.off[день] = { all: true } (весь день) и/или { acts: [id, ...] } (только эти пункты)
+  function isOff(state, day, actId) {
+    var o = state.off && state.off[day];
+    return !!o && (o.all === true || (Array.isArray(o.acts) && o.acts.indexOf(actId) >= 0));
+  }
+
   function isRequired(a, day) {
     return a.period === 'day' && a.required !== false && !a.archived && a.from <= day;
   }
 
-  // true — все обязательные выполнены, false — нет, null — обязательных в этот день не было
-  function dayComplete(state, idx, day) {
-    var total = 0, done = 0;
+  // 'ok' — весь обязательный минимум выполнен; 'miss' — нет; 'off' — все обязательные пункты в выходной;
+  // 'none' — в этот день обязательных пунктов не существовало
+  function dayState(state, idx, day) {
+    var total = 0, req = 0, done = 0;
     for (var i = 0; i < state.activities.length; i++) {
       var a = state.activities[i];
       if (!isRequired(a, day)) continue;
       total++;
+      if (isOff(state, day, a.id)) continue;
+      req++;
       if (rec(idx, day, a.id).n >= a.goal) done++;
     }
-    if (total === 0) return null;
-    return done === total;
+    if (total === 0) return 'none';
+    if (req === 0) return 'off';
+    return done === req ? 'ok' : 'miss';
+  }
+
+  // true — минимум выполнен, false — нет, null — день без требований (нет пунктов или выходной)
+  function dayComplete(state, idx, day) {
+    var st = dayState(state, idx, day);
+    return st === 'ok' ? true : st === 'miss' ? false : null;
   }
 
   function weekCount(idx, act, day) {
@@ -92,16 +108,18 @@
       var a = state.activities[i];
       var r = rec(idx, day, a.id);
       minutes += r.m;
-      if (isRequired(a, day)) { reqTotal++; if (r.n >= a.goal) reqDone++; }
+      var skipped = isOff(state, day, a.id);
+      if (isRequired(a, day) && !skipped) { reqTotal++; if (r.n >= a.goal) reqDone++; }
       if (a.archived && !r.n && !r.m) continue;
       if (a.from > day && !r.n && !r.m) continue; // активность ещё не существовала
       rows.push({
-        act: a, n: r.n, m: r.m, tags: r.tags,
+        act: a, n: r.n, m: r.m, tags: r.tags, skipped: skipped,
         pct: a.goal > 0 ? (r.n / a.goal) * 100 : 0,
         weekN: a.period === 'week' ? weekCount(idx, a, day) : null
       });
     }
-    return { rows: rows, reqTotal: reqTotal, reqDone: reqDone, minutes: minutes, complete: reqTotal === 0 ? null : reqDone === reqTotal };
+    return { rows: rows, reqTotal: reqTotal, reqDone: reqDone, minutes: minutes, complete: reqTotal === 0 ? null : reqDone === reqTotal,
+      off: dayState(state, idx, day) === 'off', offAll: !!(state.off && state.off[day] && state.off[day].all) };
   }
 
   /* ---------- стрики ---------- */
@@ -112,18 +130,25 @@
     return e;
   }
 
+  // Выходной замораживает серию: она не обрывается и не растёт. Сегодняшний ещё не выполненный день серию не рвёт.
   function streaks(state, idx, todayKey) {
-    var cur = 0, d = todayKey, c = dayComplete(state, idx, d);
-    if (c !== true) d = addDays(d, -1); // сегодня ещё не закончился — стрик не рвём
-    var guard = 0;
-    while (guard++ < 4000 && dayComplete(state, idx, d) === true) { cur++; d = addDays(d, -1); }
+    var cur = 0, d = todayKey, guard = 0;
+    var t = dayState(state, idx, d);
+    if (t !== 'ok' && t !== 'off') d = addDays(d, -1);
+    while (guard++ < 4000) {
+      var st = dayState(state, idx, d);
+      if (st === 'ok') cur++;
+      else if (st !== 'off') break;
+      d = addDays(d, -1);
+    }
     var best = 0, run = 0, start = earliest(state, idx);
     if (start) {
       var all = range(start, todayKey);
       for (var i = 0; i < all.length; i++) {
-        var r = dayComplete(state, idx, all[i]);
-        if (r === true) { run++; if (run > best) best = run; }
-        else if (all[i] === todayKey && r === false) { /* сегодня не закончен */ }
+        var r = dayState(state, idx, all[i]);
+        if (r === 'ok') { run++; if (run > best) best = run; }
+        else if (r === 'off') { /* заморожено */ }
+        else if (all[i] === todayKey && r === 'miss') { /* сегодня не закончен */ }
         else run = 0;
       }
     }
@@ -153,7 +178,7 @@
           var t = tags[tg] || (tags[tg] = { n: 0, m: 0 });
           t.n += r.tags[tg].n; t.m += r.tags[tg].m;
         }
-        if (a.period === 'day' && d >= a.from) {
+        if (a.period === 'day' && d >= a.from && !isOff(state, d, a.id)) {
           applicable++;
           expected += a.goal;
           capped += Math.min(r.n, a.goal);
@@ -199,15 +224,16 @@
     for (var key in kinds) kinds[key].completion = kinds[key].expected > 0 ? (kinds[key].capped / kinds[key].expected) * 100 : null;
 
     // дни, когда выполнен весь минимум
-    var okDays = 0, reqDays = 0;
+    var okDays = 0, reqDays = 0, offDays = 0;
     for (var q = 0; q < days.length; q++) {
-      var c = dayComplete(state, idx, days[q]);
-      if (c === null) continue;
+      var ds = dayState(state, idx, days[q]);
+      if (ds === 'off') { offDays++; continue; }
+      if (ds === 'none') continue;
       reqDays++;
-      if (c) okDays++;
+      if (ds === 'ok') okDays++;
     }
 
-    return { from: from, to: to, end: end, days: days.length, acts: acts, kinds: kinds, okDays: okDays, reqDays: reqDays };
+    return { from: from, to: to, end: end, days: days.length, acts: acts, kinds: kinds, okDays: okDays, reqDays: reqDays, offDays: offDays };
   }
 
   /* ---------- календарь ---------- */
@@ -222,13 +248,13 @@
     return tail ? out : out.slice(0, 35);
   }
 
-  // '' — нет обязательных пунктов или день в будущем; 'ok' — минимум выполнен;
+  // '' — нет обязательных пунктов или день в будущем; 'ok' — минимум выполнен; 'off' — выходной;
   // 'miss' — день прошёл без минимума; 'open' — сегодня ещё не выполнен
   function dayStatus(state, idx, day, todayKey) {
     if (day > todayKey) return '';
-    var c = dayComplete(state, idx, day);
-    if (c === null) return '';
-    if (c) return 'ok';
+    var st = dayState(state, idx, day);
+    if (st === 'none') return '';
+    if (st === 'ok' || st === 'off') return st;
     return day < todayKey ? 'miss' : 'open';
   }
 
@@ -283,7 +309,7 @@
     pad: pad, dateKey: dateKey, parseKey: parseKey, today: today, addDays: addDays,
     weekStart: weekStart, monthStart: monthStart, monthEnd: monthEnd, range: range,
     fmtMin: fmtMin, fmtPct: fmtPct, dayLabel: dayLabel,
-    index: index, rec: rec, dayComplete: dayComplete, dayInfo: dayInfo, weekCount: weekCount,
+    index: index, rec: rec, dayComplete: dayComplete, dayState: dayState, isOff: isOff, dayInfo: dayInfo, weekCount: weekCount,
     streaks: streaks, report: report, breakdown: breakdown,
     monthGrid: monthGrid, dayStatus: dayStatus, fmtDate: fmtDate,
     periodRange: periodRange, shiftAnchor: shiftAnchor, periodLabel: periodLabel

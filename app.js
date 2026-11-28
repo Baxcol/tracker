@@ -14,9 +14,7 @@
     { id: 'light', name: 'Светлая', pv: ['#f4f4f8', '#ffffff', '#4f46e5'], premium: false },
     { id: 'dark', name: 'Тёмная', pv: ['#0e1016', '#181b24', '#7c75ff'], premium: false },
     { id: 'cyber', name: 'Киберпанк', pv: ['#07070f', '#0e1022', '#00e5ff'], premium: false },
-    { id: 'medieval', name: 'Средневековье', pv: ['#d8c6a0', '#efe3c3', '#8b1e1e'], premium: false },
-    { id: 'space', name: 'Космос', pv: ['#050816', '#171c46', '#9b8cff'], premium: false },
-    { id: 'nature', name: 'Природа', pv: ['#e4eed9', '#f8fbf2', '#2e7d4f'], premium: false }
+    { id: 'space', name: 'Космос', pv: ['#050816', '#171c46', '#9b8cff'], premium: false }
   ];
   const themeIds = THEMES.map((t) => t.id);
 
@@ -25,6 +23,29 @@
   const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
   const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
   const pct = (p) => L.fmtPct(p);
+  const label = (a) => (a.icon ? a.icon + ' ' : '') + a.name;
+
+  // Значки: обычные эмодзи. Любой другой можно вставить с клавиатуры телефона.
+  const EMOJI = [
+    ['Учёба и работа', ['📚', '📖', '📝', '✏️', '💻', '🖥️', '⌨️', '🧮', '🔢', '➕', '➖', '✖️', '➗', '🔬', '🧪', '🧬', '🌍', '🗺️', '🎓', '📐', '📏', '🔭', '💡', '🧠', '🗂️', '📊']],
+    ['Языки, звук, хобби', ['🌐', '🔤', '🈂️', '🗣️', '💬', '🎧', '🎬', '📺', '📰', '🎮', '🧩', '♟️', '🎵', '🎹', '🎸', '🎻', '🎨', '📷']],
+    ['Цифры', ['0️⃣', '1️⃣', '2️⃣', '3️⃣', '4️⃣', '5️⃣', '6️⃣', '7️⃣', '8️⃣', '9️⃣', '🔟']],
+    ['Здоровье и спорт', ['🦷', '🧼', '🚿', '🛁', '💧', '🥛', '🍎', '🥗', '😴', '🛌', '⏰', '🌅', '🌙', '🧘', '🏃', '🚶', '🏋️', '🚴', '🏊', '🤸', '👁️', '❤️', '💊', '🩺', '🌿']],
+    ['День и дом', ['🧹', '🧺', '🍳', '🛒', '💰', '📅', '⏱️', '📵', '🙏', '✍️', '📓', '☕', '🔥', '🎯', '✅', '⭐', '🚀', '🏆', '🌈', '🐱', '🌸', '☀️']]
+  ];
+
+  // первый «знак» строки целиком (эмодзи может состоять из нескольких символов)
+  function firstGlyph(str) {
+    str = String(str || '').trim();
+    if (!str) return '';
+    try {
+      if (window.Intl && Intl.Segmenter) {
+        const it = new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(str)[Symbol.iterator]().next();
+        return it.value ? it.value.segment : '';
+      }
+    } catch (e) { /* ниже запасной вариант */ }
+    return Array.from(str)[0] || '';
+  }
 
   /* ---------------- данные ---------------- */
   function seed() {
@@ -32,7 +53,7 @@
     const A = (name, kind, block, goal, period, color, tags) => ({
       id: uid(), name, kind, block, goal, period, tags: tags || [], color, from: t, required: period === 'day', archived: false
     });
-    return {
+    const st = {
       v: 1,
       activities: [
         A('Английский', 'study', 40, 1, 'day', COLORS[0], ['Чтение (комиксы)', 'Просмотр сериала', 'Активный вывод', 'Грамматика', 'Мини-игра', 'Карточки слов']),
@@ -44,8 +65,12 @@
         A('Тяжёлый спорт', 'habit', 40, 3, 'week', COLORS[1])
       ],
       entries: [],
-      settings: { theme: 'auto', lastTag: {} }
+      settings: { theme: 'auto', lastTag: {} },
+      off: {}
     };
+    const ICONS = { 'Английский': '🌐', 'Программирование': '💻', 'Зарядка для тела': '🏃', 'Гимнастика для глаз': '👁️', 'ДСМ (тишина)': '🧘', 'Чистка зубов': '🦷', 'Тяжёлый спорт': '🏋️' };
+    st.activities.forEach((a) => { a.icon = ICONS[a.name] || ''; });
+    return st;
   }
 
   function valid(s) {
@@ -58,7 +83,9 @@
     s.settings = s.settings || {};
     if (themeIds.indexOf(s.settings.theme) < 0) s.settings.theme = 'auto';
     s.settings.lastTag = s.settings.lastTag || {};
+    s.off = (s.off && typeof s.off === 'object' && !Array.isArray(s.off)) ? s.off : {};
     s.activities.forEach((a) => {
+      a.icon = typeof a.icon === 'string' ? a.icon : '';
       a.tags = Array.isArray(a.tags) ? a.tags : [];
       a.from = a.from || L.today();
       a.kind = a.kind === 'habit' ? 'habit' : 'study';
@@ -139,7 +166,7 @@
     }
     el.className = 'on';
     el.innerHTML = `<div class="tb" id="tb">
-      <div class="txt"><b>${esc(a.name)}</b><small id="tsub"></small></div>
+      <div class="txt"><b>${esc(label(a))}</b><small id="tsub"></small></div>
       <div class="tt" id="tt"></div>
       <button class="btn" data-a="timer-done">Готово</button>
       <button class="x" data-a="timer-cancel" aria-label="Отменить таймер">✕</button></div>`;
@@ -162,7 +189,7 @@
       $('tb').classList.add('ready');
       if (buzzedFor !== t.start) { buzzedFor = t.start; buzz(400); }
     }
-    document.title = (rem > 0 ? mm(rem) : '✓') + ' · ' + a.name;
+    document.title = (rem > 0 ? mm(rem) : '✓') + ' · ' + label(a);
   }
 
   function startTimer(actId) {
@@ -210,10 +237,11 @@
       const extra = val - a.goal;
       sub += ` · сверх нормы +${pct((extra / a.goal) * 100)} (+${L.fmtMin(extra * a.block)})`;
     }
+    if (r.skipped) sub = 'в этот день не обязательно' + (r.m > 0 ? ' · ' + sub : '');
     const timer = getTimer();
     const running = timer && timer.a === a.id;
     return `<div class="card act" style="--c:${a.color}">
-      <div class="act-top"><b>${esc(a.name)}</b><span class="meta ${done ? 'done' : ''}">${meta}${done ? ' ✓' : ''}</span></div>
+      <div class="act-top"><b>${esc(label(a))}</b><span class="meta ${done ? 'done' : ''}">${meta}${done ? ' ✓' : ''}</span></div>
       ${bar(val, a.goal, a.color)}
       <div class="act-sub">${sub}</div>
       <div class="act-btns">
@@ -239,9 +267,13 @@
       <button class="arrow" data-a="week-next" aria-label="Следующая неделя" ${L.addDays(ws, 7) > tk ? 'disabled' : ''}>›</button></div>
       <div class="strip">${strip}</div>
       <div class="chips"><span class="chip">🔥 серия ${st.current} дн.</span><span class="chip">рекорд ${st.best}</span><span class="chip">${L.fmtMin(info.minutes)} за день</span>
+      <button class="chip" data-a="open-off">${info.off || state.off[day] ? '🌙 Выходной: изменить' : '🌙 Выходной'}</button>
       ${isToday ? '' : '<button class="chip" data-a="day-today">↩ К сегодня</button>'}</div>`;
 
-    if (info.reqTotal > 0) {
+    if (info.off) {
+      html += `<div class="card daybox"><div class="row"><b>🌙 Выходной</b><span>серия заморожена</span></div>
+        <div class="small muted" style="margin-top:6px">Обязательные пункты сегодня не нужны. Серия не обрывается и не растёт. Если что-то сделаешь, запишется как обычно.</div></div>`;
+    } else if (info.reqTotal > 0) {
       html += `<div class="card daybox"><div class="row"><b>Минимум дня</b><span>${info.reqDone} из ${info.reqTotal}${info.complete ? ' ✓' : ''}</span></div>
         ${bar(info.reqDone, info.reqTotal, 'var(--accent)')}
         <div class="small muted" style="margin-top:6px">${info.complete ? 'Всё обязательное выполнено — серия идёт.' : 'Закрой все обязательные пункты, чтобы день засчитался в серию.'}</div></div>`;
@@ -259,7 +291,7 @@
       html += `<h2>Журнал дня</h2><div class="card">` + list.map((e) => {
         const a = actById(e.a);
         const time = e.t && !e.auto ? new Date(e.t).toTimeString().slice(0, 5) : '';
-        const what = a ? esc(a.name) : 'Удалённая активность';
+        const what = a ? esc(label(a)) : 'Удалённая активность';
         const plus = e.n > 0 ? `+${L.fmtMin(e.m)}` : `${L.fmtMin(e.m)} без %`;
         const sub = [e.tag ? esc(e.tag) : '', e.auto ? 'автозаполнение' : ''].filter(Boolean).join(' · ');
         return `<div class="log"><time>${time}</time><div class="what">${what}${sub ? `<small>${sub}</small>` : ''}</div><span>${plus}</span><button class="del" data-a="del" data-id="${e.id}" aria-label="Удалить">✕</button></div>`;
@@ -274,7 +306,7 @@
     const total = items.reduce((s, x) => s + x.m, 0);
     if (!total) return '';
     return `<h2>Баланс времени</h2><div class="card">` +
-      items.map((x) => `<div class="share"><span><span class="dot" style="--c:${x.act.color}"></span>${esc(x.act.name)}</span><span>${L.fmtMin(x.m)} · ${Math.round((x.m / total) * 100)}%</span></div>`).join('') + `</div>`;
+      items.map((x) => `<div class="share"><span><span class="dot" style="--c:${x.act.color}"></span>${esc(label(x.act))}</span><span>${L.fmtMin(x.m)} · ${Math.round((x.m / total) * 100)}%</span></div>`).join('') + `</div>`;
   }
 
   function detailCard(x) {
@@ -300,7 +332,7 @@
       rows += `<div class="sub">По темам</div>` + tags.map((t) =>
         `<div class="kv"><span>${t ? esc(t) : 'без темы'}</span><span>${L.fmtMin(x.tags[t].m)}</span></div>`).join('');
     }
-    return `<details class="card"><summary><span class="dot" style="--c:${a.color}"></span><span class="nm">${esc(a.name)}</span>
+    return `<details class="card"><summary><span class="dot" style="--c:${a.color}"></span><span class="nm">${esc(label(a))}</span>
       <span class="vals"><b>${L.fmtMin(x.m)}</b>${pct(x.pctSum)}</span></summary><div class="body">${rows}</div></details>`;
   }
 
@@ -313,7 +345,7 @@
     const body = rows.map((r) => {
       let left, right = r.minutes > 0 ? `${L.fmtMin(r.minutes)} · ${pct(r.pctSum)}` : '—';
       if (unit === 'day') {
-        const mark = r.status === 'ok' ? ' <span class="okm">✓</span>' : r.status === 'miss' ? ' <span class="missm">✗</span>' : '';
+        const mark = r.status === 'ok' ? ' <span class="okm">✓</span>' : r.status === 'miss' ? ' <span class="missm">✗</span>' : r.status === 'off' ? ' <span class="offm">выходной</span>' : '';
         left = L.dayLabel(r.from) + mark;
       } else {
         left = L.periodLabel('week', null, r.from, r.to);
@@ -351,6 +383,7 @@
     const info = [];
     if (rep.days > 1) info.push(['Прошло дней', rep.days], ['В среднем в день', L.fmtMin(K.all.minutes / rep.days)]);
     info.push(['Дней с полным минимумом', rep.reqDays ? `${rep.okDays} из ${rep.reqDays}` : '—']);
+    if (rep.offDays > 0) info.push(['Выходных дней (серия заморожена)', rep.offDays]);
     info.push(['Серия сейчас / рекорд', `${st.current} / ${st.best} дн.`]);
     html += `<div class="card">${info.map((r) => `<div class="kv"><span>${r[0]}</span><span>${r[1]}</span></div>`).join('')}</div>`;
     html += `<div class="muted small" style="margin:0 4px 6px">«Суммарно» — все подходы в процентах (100% = один подход, сверх нормы тоже считается). «Норма» — выполнение плана, не больше 100%.</div>`;
@@ -369,7 +402,7 @@
   function viewSettings() {
     const act = state.activities;
     const row = (a, i) => `<div class="setrow ${a.archived ? 'arch' : ''}"><span class="dot" style="--c:${a.color}"></span>
-      <div class="nm">${esc(a.name)}<small>${KIND[a.kind]} · ${a.block} мин × ${a.goal} ${a.period === 'day' ? 'в день' : 'в неделю'}${a.archived ? ' · в архиве' : ''}</small></div>
+      <div class="nm">${esc(label(a))}<small>${KIND[a.kind]} · ${a.block} мин × ${a.goal} ${a.period === 'day' ? 'в день' : 'в неделю'}${a.archived ? ' · в архиве' : ''}</small></div>
       <button class="mini" data-a="up" data-id="${a.id}" ${i === 0 ? 'disabled' : ''} aria-label="Выше">↑</button>
       <button class="mini" data-a="down" data-id="${a.id}" ${i === act.length - 1 ? 'disabled' : ''} aria-label="Ниже">↓</button>
       <button class="mini" data-a="edit" data-id="${a.id}" aria-label="Изменить">✎</button></div>`;
@@ -392,7 +425,7 @@
   function sheetTag(s) {
     const a = actById(s.id);
     const last = state.settings.lastTag[a.id];
-    return `<h3>${esc(a.name)}</h3><p class="hint">Что именно делал(а)?${s.n > 1 ? ' Подходов: ' + s.n : ''}</p>
+    return `<h3>${esc(label(a))}</h3><p class="hint">Что именно делал(а)?${s.n > 1 ? ' Подходов: ' + s.n : ''}</p>
       <div class="chipgrid">${a.tags.map((t, i) => `<button class="${t === last ? 'on' : ''}" data-a="pick-tag" data-i="${i}">${esc(t)}</button>`).join('')}
       <button data-a="pick-tag" data-i="-1">Без темы</button><button data-a="tag-new-pick">+ Новая тема</button></div>
       <div class="actions"><button class="btn ghost" data-a="sheet-close">Отмена</button></div>`;
@@ -417,7 +450,9 @@
     const sw = COLORS.map((c) => `<label style="--c:${c}"><input type="radio" name="color" data-f="color" value="${c}" ${c === d.color ? 'checked' : ''}><span></span></label>`).join('');
     const tags = d.tags.map((t, i) => `<span class="tg">${esc(t)}<button data-a="tag-del" data-i="${i}" aria-label="Убрать тему">✕</button></span>`).join('');
     return `<h3>${isNew ? 'Новая активность' : 'Изменить активность'}</h3>
-      <label class="f">Название</label><input type="text" data-f="name" value="${esc(d.name)}" maxlength="40">
+      <label class="f">Значок и название</label>
+      <div class="namerow"><button class="iconbtn ${d.icon ? '' : 'empty'}" data-a="pick-icon" aria-label="Выбрать значок">${d.icon ? esc(d.icon) : '＋'}</button>
+      <input type="text" data-f="name" value="${esc(d.name)}" maxlength="40"></div>
       <div class="two"><div><label class="f">Тип</label><select data-f="kind"><option value="study" ${d.kind === 'study' ? 'selected' : ''}>Учёба</option><option value="habit" ${d.kind === 'habit' ? 'selected' : ''}>Привычка</option></select></div>
       <div><label class="f">Один подход, мин</label><input type="number" data-f="block" min="1" max="600" value="${esc(d.block)}" inputmode="numeric"></div></div>
       <div class="two"><div><label class="f">Норма (подходов)</label><input type="number" data-f="goal" min="1" max="50" value="${esc(d.goal)}" inputmode="numeric"></div>
@@ -441,7 +476,7 @@
       ? `<div><label class="f">Тема</label><select data-f="tag"><option value="">Без темы</option>${a.tags.map((t) => `<option value="${esc(t)}" ${d.tag === t ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></div>`
       : '<div></div>';
     return `<h3>Заполнить задним числом</h3>
-      <p class="hint">«${esc(a.name)}»: приложение отметит выполненные подходы за выбранные дни, чтобы статистика не начиналась с нуля. Потом всё можно отменить.${a.period === 'day' && a.required !== false ? ' Если не заполнять, дни с даты начала без отметок будут считаться невыполненными, и серия обнулится.' : ''}</p>
+      <p class="hint">«${esc(label(a))}»: приложение отметит выполненные подходы за выбранные дни, чтобы статистика не начиналась с нуля. Потом всё можно отменить.${a.period === 'day' && a.required !== false ? ' Если не заполнять, дни с даты начала без отметок будут считаться невыполненными, и серия обнулится.' : ''}</p>
       <div class="two"><div><label class="f">С даты</label>${dateBtn('from', d.from)}</div><div><label class="f">По дату</label>${dateBtn('to', d.to)}</div></div>
       <div class="two"><div><label class="f">Подходов в день (по ${a.block} мин)</label><input type="number" data-f="per" min="1" max="50" value="${esc(d.per)}" inputmode="numeric"></div>${tagSel}</div>
       <label class="f">В какие дни недели</label><div class="wdchips">${chips}</div>
@@ -450,11 +485,22 @@
       <div class="actions"><button class="btn" data-a="fill-go">Заполнить</button><button class="btn ghost" data-a="sheet-close">Не нужно</button></div>`;
   }
 
+  function sheetOff(s) {
+    const o = state.off[s.day] || {}, all = o.all === true, acts = o.acts || [];
+    const cand = state.activities.filter((a) => a.period === 'day' && a.required !== false && !a.archived && a.from <= s.day);
+    const list = cand.map((a) => `<label class="check"><input type="checkbox" data-a="off-act" data-id="${a.id}" ${acts.indexOf(a.id) >= 0 ? 'checked' : ''} ${all ? 'disabled' : ''}> ${esc(label(a))}</label>`).join('');
+    return `<h3>🌙 Выходной · ${L.dayLabel(s.day)}</h3>
+      <p class="hint">В выходной серия замораживается: не обрывается и не растёт. Подходит для болезни и отдыха. Если что-то сделаешь, запишется как обычно.</p>
+      <button class="btn ${all ? 'ghost' : ''} full" data-a="off-all">${all ? 'Отменить выходной' : 'Сделать весь день выходным'}</button>
+      ${cand.length ? `<label class="f">Или отключить только часть пунктов на этот день</label>${list}` : ''}
+      <div class="actions"><button class="btn ghost" data-a="sheet-close">Готово</button></div>`;
+  }
+
   function renderSheet() {
     const s = ui.sheet, el = $('sheet');
     if (!s) { el.innerHTML = ''; el.className = ''; return; }
     const old = el.querySelector('.sheet'), top = old ? old.scrollTop : 0;
-    const body = s.type === 'tag' ? sheetTag(s) : s.type === 'early' ? sheetEarly(s) : s.type === 'fill' ? sheetFill(s) : sheetEdit(s);
+    const body = s.type === 'tag' ? sheetTag(s) : s.type === 'early' ? sheetEarly(s) : s.type === 'fill' ? sheetFill(s) : s.type === 'off' ? sheetOff(s) : sheetEdit(s);
     el.className = 'open';
     el.innerHTML = `<div class="backdrop" data-a="sheet-close"></div><div class="sheet" role="dialog" aria-modal="true">${body}</div>`;
     const n = el.querySelector('.sheet');
@@ -481,7 +527,7 @@
     let extra = '';
     if (c.mark) {
       const r = L.report(state, idx, c.month, L.monthEnd(c.month), tk);
-      extra = `<div class="legend"><span><i class="mk ok"></i>минимум выполнен</span><span><i class="mk miss"></i>не выполнен</span></div>` +
+      extra = `<div class="legend"><span><i class="mk ok"></i>минимум выполнен</span><span><i class="mk miss"></i>не выполнен</span>${Object.keys(state.off).length ? '<span><i class="mk off"></i>выходной</span>' : ''}</div>` +
         (r.reqDays ? `<div class="monthsum">${cap(L.MONTHS[m])}: минимум выполнен ${r.okDays} из ${r.reqDays} дн.</div>` : '');
     }
     return `<div class="daynav"><button class="arrow" data-a="cal-prev" aria-label="Прошлый месяц">‹</button>
@@ -494,15 +540,32 @@
 
   function promptHtml(c) {
     return `<h3>${esc(c.title)}</h3>
-      <input type="text" id="dlg-input" maxlength="40" placeholder="${esc(c.placeholder || '')}" value="${esc(c.value || '')}" autocomplete="off">
+      <div class="namerow"><button class="iconbtn ${c.icon ? '' : 'empty'}" data-a="tag-icon" aria-label="Выбрать значок">${c.icon ? esc(c.icon) : '＋'}</button>
+      <input type="text" id="dlg-input" maxlength="40" placeholder="${esc(c.placeholder || '')}" value="${esc(c.value || '')}" autocomplete="off"></div>
+      <p class="hint" style="margin:8px 0 0">Значок необязательный.</p>
       <div class="actions"><button class="btn" data-a="prompt-ok">Добавить</button><button class="btn ghost" data-a="dialog-close">Отмена</button></div>`;
+  }
+
+  function emojiHtml() {
+    const cats = EMOJI.map((c) => `<div class="sub">${c[0]}</div><div class="emgrid">${c[1].map((e) => `<button data-a="emoji-pick" data-v="${e}">${e}</button>`).join('')}</div>`).join('');
+    return `<h3>Значок</h3><div class="emscroll">${cats}</div>
+      <label class="f">Свой значок: вставь любой с клавиатуры телефона</label>
+      <div class="namerow"><input type="text" id="emoji-input" maxlength="16" placeholder="😀" autocomplete="off"><button class="btn" data-a="emoji-own">OK</button></div>
+      <div class="actions"><button class="btn ghost" data-a="emoji-none">Без значка</button><button class="btn ghost" data-a="dialog-close">Назад</button></div>`;
+  }
+
+  function applyIcon(v) {
+    const c = ui.dialog;
+    if (c.purpose === 'activity') { ui.sheet.draft.icon = v; ui.dialog = null; }
+    else { c.back.icon = v; ui.dialog = c.back; }
+    render();
   }
 
   function renderDialog() {
     const c = ui.dialog, el = $('dialog');
     if (!c) { el.innerHTML = ''; el.className = ''; return; }
     el.className = 'open';
-    el.innerHTML = `<div class="backdrop" data-a="dialog-close"></div><div class="dlg" role="dialog" aria-modal="true">${c.type === 'cal' ? calHtml(c) : promptHtml(c)}</div>`;
+    el.innerHTML = `<div class="backdrop" data-a="dialog-close"></div><div class="dlg" role="dialog" aria-modal="true">${c.type === 'cal' ? calHtml(c) : c.type === 'emoji' ? emojiHtml() : promptHtml(c)}</div>`;
     if (c.type === 'prompt') { const i = $('dlg-input'); if (i) setTimeout(() => { try { i.focus(); } catch (e) { /* не страшно */ } }, 30); }
   }
 
@@ -529,7 +592,7 @@
   }
 
   function askTag(purpose) {
-    ui.dialog = { type: 'prompt', purpose, title: 'Новая тема', placeholder: 'Например: Грамматика', value: '' };
+    ui.dialog = { type: 'prompt', purpose, title: 'Новая тема', placeholder: 'Например: Грамматика', value: '', icon: '' };
     render();
   }
 
@@ -567,8 +630,8 @@
   function openEdit(id) {
     const a = id && actById(id);
     const draft = a
-      ? { name: a.name, kind: a.kind, block: String(a.block), goal: String(a.goal), period: a.period, tags: a.tags.slice(), color: a.color, from: a.from, required: a.required !== false }
-      : { name: '', kind: 'study', block: '40', goal: '1', period: 'day', tags: [], color: COLORS[state.activities.length % COLORS.length], from: L.today(), required: true };
+      ? { icon: a.icon || '', name: a.name, kind: a.kind, block: String(a.block), goal: String(a.goal), period: a.period, tags: a.tags.slice(), color: a.color, from: a.from, required: a.required !== false }
+      : { icon: '', name: '', kind: 'study', block: '40', goal: '1', period: 'day', tags: [], color: COLORS[state.activities.length % COLORS.length], from: L.today(), required: true };
     ui.sheet = { type: 'edit', id: id || null, draft };
     render();
   }
@@ -581,7 +644,7 @@
     if (!name) { toast('Введи название'); return null; }
     if (!(block >= 1)) { toast('Длина подхода — минимум 1 минута'); return null; }
     if (!(goal >= 1)) { toast('Норма — минимум 1 подход'); return null; }
-    const data = { name, block, goal, tags: d.tags.slice(), kind: d.kind, period: d.period, color: d.color, from: d.from || L.today(), required: !!d.required };
+    const data = { icon: d.icon || '', name, block, goal, tags: d.tags.slice(), kind: d.kind, period: d.period, color: d.color, from: d.from || L.today(), required: !!d.required };
     let a;
     if (id) { a = actById(id); Object.assign(a, data); }
     else { a = Object.assign({ id: uid(), archived: false }, data); state.activities.push(a); }
@@ -678,6 +741,12 @@
     save(); render();
   }
 
+  function saveOff(day, o) {
+    o.all = !!o.all;
+    if (!o.all && (!o.acts || !o.acts.length)) delete state.off[day]; else state.off[day] = o;
+    save(); render();
+  }
+
   const H = {
     'tab': (el) => { ui.tab = el.dataset.v; window.scrollTo(0, 0); render(); },
 
@@ -707,7 +776,7 @@
     'sheet-close': () => { ui.sheet = null; render(); },
 
     // календарь и окна
-    'dialog-close': () => { ui.dialog = null; render(); },
+    'dialog-close': () => { const c = ui.dialog; ui.dialog = (c && c.type === 'emoji' && c.back) ? c.back : null; render(); },
     'cal-prev': () => {
       const c = ui.dialog;
       c.month = c.view === 'months' ? (+c.month.slice(0, 4) - 1) + c.month.slice(4) : L.shiftAnchor('month', c.month, -1);
@@ -729,17 +798,38 @@
     'prompt-ok': () => {
       const dg = ui.dialog, name = String(dg.value || '').trim().replace(/\s+/g, ' ');
       if (!name) { toast('Напиши название темы'); return; }
+      const full = dg.icon ? dg.icon + ' ' + name : name;
       if (dg.purpose === 'tag-draft') {
         const tags = ui.sheet.draft.tags;
-        if (tags.some((t) => t.toLowerCase() === name.toLowerCase())) { toast('Такая тема уже есть'); return; }
-        tags.push(name); ui.dialog = null; render();
+        if (tags.some((t) => t.toLowerCase() === full.toLowerCase())) { toast('Такая тема уже есть'); return; }
+        tags.push(full); ui.dialog = null; render();
       } else if (dg.purpose === 'tag-pick') {
         const s = ui.sheet, a = actById(s.id);
-        const ex = a.tags.find((t) => t.toLowerCase() === name.toLowerCase());
-        if (!ex) a.tags.push(name);
+        const ex = a.tags.find((t) => t.toLowerCase() === full.toLowerCase());
+        if (!ex) a.tags.push(full);
         ui.dialog = null; ui.sheet = null;
-        addEntry(a.id, ex || name, s.n, null, s.day);
+        addEntry(a.id, ex || full, s.n, null, s.day);
       }
+    },
+
+    // значки
+    'pick-icon': () => { ui.dialog = { type: 'emoji', purpose: 'activity', back: null }; render(); },
+    'tag-icon': () => { ui.dialog = { type: 'emoji', purpose: 'tag', back: ui.dialog }; render(); },
+    'emoji-pick': (el) => applyIcon(el.dataset.v),
+    'emoji-own': () => {
+      const v = firstGlyph($('emoji-input').value);
+      if (!v) { toast('Вставь значок в поле'); return; }
+      applyIcon(v);
+    },
+    'emoji-none': () => applyIcon(''),
+
+    // выходные
+    'open-off': () => { ui.sheet = { type: 'off', day: ui.day }; render(); },
+    'off-all': () => { const o = state.off[ui.sheet.day] || {}; o.all = !o.all; saveOff(ui.sheet.day, o); },
+    'off-act': (el) => {
+      const o = state.off[ui.sheet.day] || {}, acts = o.acts || [], i = acts.indexOf(el.dataset.id);
+      if (i >= 0) acts.splice(i, 1); else acts.push(el.dataset.id);
+      o.acts = acts; saveOff(ui.sheet.day, o);
     },
 
     // статистика
@@ -816,9 +906,11 @@
 
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
-      if (ui.dialog) { ui.dialog = null; render(); } else if (ui.sheet) { ui.sheet = null; render(); }
+      if (ui.dialog) H['dialog-close'](); else if (ui.sheet) { ui.sheet = null; render(); }
     } else if (e.key === 'Enter' && ui.dialog && ui.dialog.type === 'prompt') {
       e.preventDefault(); H['prompt-ok']();
+    } else if (e.key === 'Enter' && ui.dialog && ui.dialog.type === 'emoji') {
+      e.preventDefault(); H['emoji-own']();
     }
   });
   $('importFile').addEventListener('change', (e) => { const f = e.target.files[0]; if (f) importData(f); e.target.value = ''; });
