@@ -7,9 +7,35 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
 
-  var MONTHS = ['январь', 'февраль', 'март', 'апрель', 'май', 'июнь', 'июль', 'август', 'сентябрь', 'октябрь', 'ноябрь', 'декабрь'];
-  var MONTHS_S = ['янв', 'фев', 'мар', 'апр', 'мая', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'];
-  var WEEKDAYS = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
+  /* ---------- язык: названия месяцев, дней недели и единиц (ru / uk / en) ---------- */
+  var LANGS = {
+    ru: {
+      months: ['январь', 'февраль', 'март', 'апрель', 'май', 'июнь', 'июль', 'август', 'сентябрь', 'октябрь', 'ноябрь', 'декабрь'],
+      short: ['янв', 'фев', 'мар', 'апр', 'мая', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'],
+      wd: ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'], min: 'мин', hour: 'ч', all: 'За всё время'
+    },
+    uk: {
+      months: ['січень', 'лютий', 'березень', 'квітень', 'травень', 'червень', 'липень', 'серпень', 'вересень', 'жовтень', 'листопад', 'грудень'],
+      short: ['січ', 'лют', 'бер', 'кві', 'тра', 'чер', 'лип', 'сер', 'вер', 'жов', 'лис', 'гру'],
+      wd: ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Нд'], min: 'хв', hour: 'год', all: 'За весь час'
+    },
+    en: {
+      months: ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'],
+      short: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
+      wd: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'], min: 'min', hour: 'h', all: 'All time'
+    }
+  };
+  var MONTHS = [], MONTHS_S = [], WEEKDAYS = [], U = LANGS.ru, curLang = 'ru';
+  // массивы меняются «на месте», чтобы ссылки на них в других файлах оставались верными
+  function setLang(l) {
+    if (!LANGS[l]) l = 'ru';
+    curLang = l; U = LANGS[l];
+    [[MONTHS, U.months], [MONTHS_S, U.short], [WEEKDAYS, U.wd]].forEach(function (p) {
+      p[0].length = 0;
+      for (var i = 0; i < p[1].length; i++) p[0].push(p[1][i]);
+    });
+  }
+  setLang('ru');
 
   /* ---------- даты (ключ дня: "2026-11-09", местное время) ---------- */
   function pad(n) { return (n < 10 ? '0' : '') + n; }
@@ -32,8 +58,8 @@
   function fmtMin(m) {
     m = Math.round(m);
     var h = Math.floor(m / 60), r = m % 60;
-    if (h === 0) return r + ' мин';
-    return h + ' ч ' + pad(r) + ' мин';
+    if (h === 0) return r + ' ' + U.min;
+    return h + ' ' + U.hour + ' ' + pad(r) + ' ' + U.min;
   }
   function fmtPct(p) { return Math.round(p) + '%'; }
   function dayLabel(k) {
@@ -301,11 +327,11 @@
       return a.getDate() + (a.getMonth() !== b.getMonth() ? ' ' + MONTHS_S[a.getMonth()] : '') + ' – ' + b.getDate() + ' ' + MONTHS_S[b.getMonth()];
     }
     if (type === 'month') { var m = parseKey(anchor); return MONTHS[m.getMonth()] + ' ' + m.getFullYear(); }
-    return 'За всё время';
+    return U.all;
   }
 
   return {
-    MONTHS: MONTHS, MONTHS_S: MONTHS_S, WEEKDAYS: WEEKDAYS,
+    MONTHS: MONTHS, MONTHS_S: MONTHS_S, WEEKDAYS: WEEKDAYS, setLang: setLang, getLang: function () { return curLang; },
     pad: pad, dateKey: dateKey, parseKey: parseKey, today: today, addDays: addDays,
     weekStart: weekStart, monthStart: monthStart, monthEnd: monthEnd, range: range,
     fmtMin: fmtMin, fmtPct: fmtPct, dayLabel: dayLabel,

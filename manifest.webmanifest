@@ -1,8 +1,8 @@
 {
-  "name": "Привычки и учёба",
-  "short_name": "Трекер",
-  "description": "Привычки и учёба в одном трекере: подходы, проценты и отчёты считаются сами",
-  "lang": "ru",
+  "name": "Habits & Study",
+  "short_name": "Tracker",
+  "description": "Habits and studying in one tracker: blocks, percentages and reports are calculated automatically",
+  "lang": "en",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",

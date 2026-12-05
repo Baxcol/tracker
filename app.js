@@ -4,6 +4,15 @@
   'use strict';
   const L = window.Logic;
   const KEY = 'habitstudy.v1';
+  const LANGS = [['en', 'English'], ['uk', 'Українська'], ['ru', 'Русский']];
+  const I18N = window.I18N || { uk: {}, en: {} };
+  let LANG = 'en';
+  // перевод: ключ — русская фраза; в {фигурных} скобках подставляются значения
+  function tr(ru, p) {
+    let s = (LANG !== 'ru' && I18N[LANG] && I18N[LANG][ru]) || ru;
+    if (p) s = s.replace(/\{(\w+)\}/g, (m, k) => (p[k] !== undefined ? p[k] : m));
+    return s;
+  }
   const TKEY = 'habitstudy.timer.v1';
   const COLORS = ['#6366f1', '#ec4899', '#f59e0b', '#10b981', '#0ea5e9', '#8b5cf6', '#ef4444', '#14b8a6', '#84cc16', '#f97316'];
   const KIND = { study: 'Учёба', habit: 'Привычки' };
@@ -50,26 +59,24 @@
   /* ---------------- данные ---------------- */
   function seed() {
     const t = L.today();
-    const A = (name, kind, block, goal, period, color, tags) => ({
-      id: uid(), name, kind, block, goal, period, tags: tags || [], color, from: t, required: period === 'day', archived: false
+    const A = (name, kind, block, goal, period, color, tags, icon) => ({
+      id: uid(), name, kind, block, goal, period, tags: tags || [], color, from: t, required: period === 'day', archived: false, icon: icon || ''
     });
     const st = {
       v: 1,
       activities: [
-        A('Английский', 'study', 40, 1, 'day', COLORS[0], ['Чтение (комиксы)', 'Просмотр сериала', 'Активный вывод', 'Грамматика', 'Мини-игра', 'Карточки слов']),
-        A('Программирование', 'study', 40, 1, 'day', COLORS[4], ['freeCodeCamp', 'Codewars', 'Теория', 'Документация']),
-        A('Зарядка для тела', 'habit', 20, 1, 'day', COLORS[3]),
-        A('Гимнастика для глаз', 'habit', 3, 1, 'day', COLORS[5]),
-        A('ДСМ (тишина)', 'habit', 20, 1, 'day', COLORS[2]),
-        A('Чистка зубов', 'habit', 3, 2, 'day', COLORS[6]),
-        A('Тяжёлый спорт', 'habit', 40, 3, 'week', COLORS[1])
+        A('English', 'study', 40, 1, 'day', COLORS[0], ['Reading (comics)', 'Watching a series', 'Active output', 'Grammar', 'Mini-game', 'Word cards'], '🌐'),
+        A('Programming', 'study', 40, 1, 'day', COLORS[4], ['freeCodeCamp', 'Codewars', 'Theory', 'Documentation'], '💻'),
+        A('Body workout', 'habit', 20, 1, 'day', COLORS[3], null, '🏃'),
+        A('Eye exercises', 'habit', 3, 1, 'day', COLORS[5], null, '👁️'),
+        A('Quiet time', 'habit', 20, 1, 'day', COLORS[2], null, '🧘'),
+        A('Brushing teeth', 'habit', 3, 2, 'day', COLORS[6], null, '🦷'),
+        A('Strength training', 'habit', 40, 3, 'week', COLORS[1], null, '🏋️')
       ],
       entries: [],
-      settings: { theme: 'auto', lastTag: {} },
+      settings: { theme: 'auto', lang: 'en', lastTag: {} },
       off: {}
     };
-    const ICONS = { 'Английский': '🌐', 'Программирование': '💻', 'Зарядка для тела': '🏃', 'Гимнастика для глаз': '👁️', 'ДСМ (тишина)': '🧘', 'Чистка зубов': '🦷', 'Тяжёлый спорт': '🏋️' };
-    st.activities.forEach((a) => { a.icon = ICONS[a.name] || ''; });
     return st;
   }
 
@@ -82,6 +89,7 @@
   function normalize(s) {
     s.settings = s.settings || {};
     if (themeIds.indexOf(s.settings.theme) < 0) s.settings.theme = 'auto';
+    if (!LANGS.some((l) => l[0] === s.settings.lang)) s.settings.lang = 'en';
     s.settings.lastTag = s.settings.lastTag || {};
     s.off = (s.off && typeof s.off === 'object' && !Array.isArray(s.off)) ? s.off : {};
     s.activities.forEach((a) => {
@@ -100,16 +108,28 @@
       const raw = localStorage.getItem(KEY);
       if (raw) {
         const s = JSON.parse(raw);
-        if (valid(s)) return normalize(s);
+        if (valid(s)) {
+          // данные из версии до перевода: интерфейс был русским, его и оставляем
+          if (!s.settings || !s.settings.lang) { s.settings = s.settings || {}; s.settings.lang = 'ru'; }
+          return normalize(s);
+        }
       }
     } catch (e) { /* ниже создадим новые данные */ }
     return normalize(seed());
   }
 
   let state = load();
+  LANG = state.settings.lang;
+  L.setLang(LANG);
+  function applyLang() {
+    LANG = state.settings.lang;
+    L.setLang(LANG);
+    document.documentElement.lang = LANG;
+    document.title = tr('Привычки и учёба');
+  }
   function save() {
     try { localStorage.setItem(KEY, JSON.stringify(state)); }
-    catch (e) { toast('Не удалось сохранить данные! Сделай копию в настройках.'); }
+    catch (e) { toast(tr('Не удалось сохранить данные! Сделай копию в настройках.')); }
   }
   if (!localStorage.getItem(KEY)) save();
 
@@ -147,7 +167,7 @@
     if (i < 0) return;
     const gone = state.entries.splice(i, 1)[0];
     save(); render();
-    toast('Запись удалена', 'Вернуть', () => { state.entries.push(gone); save(); render(); });
+    toast(tr('Запись удалена'), tr('Вернуть'), () => { state.entries.push(gone); save(); render(); });
   }
 
   /* ---------------- таймер ---------------- */
@@ -161,15 +181,15 @@
       if (t && !a) setTimer(null);
       el.innerHTML = ''; el.className = '';
       if (tickId) { clearInterval(tickId); tickId = null; }
-      document.title = 'Привычки и учёба';
+      document.title = tr('Привычки и учёба');
       return;
     }
     el.className = 'on';
     el.innerHTML = `<div class="tb" id="tb">
       <div class="txt"><b>${esc(label(a))}</b><small id="tsub"></small></div>
       <div class="tt" id="tt"></div>
-      <button class="btn" data-a="timer-done">Готово</button>
-      <button class="x" data-a="timer-cancel" aria-label="Отменить таймер">✕</button></div>`;
+      <button class="btn" data-a="timer-done">${tr('Готово')}</button>
+      <button class="x" data-a="timer-cancel" aria-label="${tr('Отменить таймер')}">✕</button></div>`;
     tick();
     if (!tickId) tickId = setInterval(tick, 1000);
   }
@@ -181,11 +201,11 @@
     const mm = (x) => L.pad(Math.floor(x / 60)) + ':' + L.pad(x % 60);
     if (rem > 0) {
       tt.textContent = mm(rem);
-      $('tsub').textContent = 'до подхода (' + a.block + ' мин)';
+      $('tsub').textContent = tr('до подхода ({n} мин)', { n: a.block });
       $('tb').classList.remove('ready');
     } else {
       tt.textContent = '+' + mm(-rem);
-      $('tsub').textContent = 'подход набран — жми «Готово»';
+      $('tsub').textContent = tr('подход набран — жми «Готово»');
       $('tb').classList.add('ready');
       if (buzzedFor !== t.start) { buzzedFor = t.start; buzz(400); }
     }
@@ -193,7 +213,7 @@
   }
 
   function startTimer(actId) {
-    if (getTimer()) { toast('Таймер уже запущен'); return; }
+    if (getTimer()) { toast(tr('Таймер уже запущен')); return; }
     setTimer({ a: actId, start: Date.now(), day: ui.day });
     renderTimer();
   }
@@ -230,24 +250,24 @@
     const daily = a.period === 'day';
     const val = daily ? r.n : r.weekN;
     const done = val >= a.goal;
-    const meta = daily ? `${r.n} / ${a.goal} · ${pct(r.pct)}` : `неделя ${r.weekN} / ${a.goal}`;
+    const meta = daily ? `${r.n} / ${a.goal} · ${pct(r.pct)}` : `${tr('неделя')} ${r.weekN} / ${a.goal}`;
     let sub = r.m > 0 ? L.fmtMin(r.m) : '—';
-    if (!daily) sub = 'сегодня: ' + r.n + (r.m > 0 ? ' · ' + L.fmtMin(r.m) : '');
+    if (!daily) sub = tr('сегодня: {n}', { n: r.n }) + (r.m > 0 ? ' · ' + L.fmtMin(r.m) : '');
     if (val > a.goal) {
       const extra = val - a.goal;
-      sub += ` · сверх нормы +${pct((extra / a.goal) * 100)} (+${L.fmtMin(extra * a.block)})`;
+      sub += ` · ${tr('сверх нормы')} +${pct((extra / a.goal) * 100)} (+${L.fmtMin(extra * a.block)})`;
     }
-    if (r.skipped) sub = 'в этот день не обязательно' + (r.m > 0 ? ' · ' + sub : '');
+    if (r.skipped) sub = tr('в этот день не обязательно') + (r.m > 0 ? ' · ' + sub : '');
     const timer = getTimer();
     const running = timer && timer.a === a.id;
-    return `<div class="card act" style="--c:${a.color}" data-k="${a.id}" data-d="${ui.day}" data-done="${done ? 1 : 0}">
+    return `<div class="card act" style="--c:${a.color}" data-k="${a.id}" data-d="${ui.day}" data-done="${done ? 1 : 0}" data-n="${val}">
       <div class="act-top"><b>${esc(label(a))}</b><span class="meta ${done ? 'done' : ''}">${meta}${done ? ' ✓' : ''}</span></div>
       ${bar(val, a.goal, a.color)}
       <div class="act-sub">${sub}</div>
       <div class="act-btns">
-        <button class="btn big" data-a="add" data-id="${a.id}">+ ${a.block} мин</button>
-        <button class="icon" data-a="timer" data-id="${a.id}" aria-label="Таймер" ${timer ? 'disabled' : ''}>${running ? '⏱' : '▶'}</button>
-        <button class="icon" data-a="undo" data-id="${a.id}" aria-label="Отменить последнее" ${r.n === 0 && r.m === 0 ? 'disabled' : ''}>↶</button>
+        <button class="btn big" data-a="add" data-id="${a.id}">+ ${a.block} ${tr('мин')}</button>
+        <button class="icon" data-a="timer" data-id="${a.id}" aria-label="${tr('Таймер')}" ${timer ? 'disabled' : ''}>${running ? '⏱' : '▶'}</button>
+        <button class="icon" data-a="undo" data-id="${a.id}" aria-label="${tr('Отменить последнее')}" ${r.n === 0 && r.m === 0 ? 'disabled' : ''}>↶</button>
       </div></div>`;
   }
 
@@ -264,40 +284,40 @@
     const isOffDay = !!(info.off || state.off[day]);
     const streakDone = !info.off && info.reqTotal > 0 && info.complete;
     let html = `<div class="toprow">
-      <div class="streakbox" data-k="streak" data-d="${day}" data-done="${streakDone ? 1 : 0}"><span class="sf">🔥</span><span class="sn">${st.current}</span><span class="sl">дн.<br>серия</span></div>
-      <button class="offbtn" data-a="open-off"><span>🌙 Выходной</span>${isOffDay ? '<small>изменить</small>' : ''}</button></div>
+      <div class="streakbox" data-k="streak" data-d="${day}" data-done="${streakDone ? 1 : 0}"><span class="sf">🔥</span><span class="sn">${st.current}</span><span class="sl">${tr('дн.')}<br>${tr('серия')}</span></div>
+      <button class="offbtn" data-a="open-off"><span>🌙 ${tr('Выходной')}</span>${isOffDay ? `<small>${tr('изменить')}</small>` : ''}</button></div>
       <div class="daynav">
-      <button class="arrow" data-a="week-prev" aria-label="Прошлая неделя">‹</button>
-      <button class="daytitle" data-a="open-cal">📅 ${L.dayLabel(day)}${isToday ? ' · сегодня' : ''}</button>
-      <button class="arrow" data-a="week-next" aria-label="Следующая неделя" ${L.addDays(ws, 7) > tk ? 'disabled' : ''}>›</button></div>
+      <button class="arrow" data-a="week-prev" aria-label="${tr('Прошлая неделя')}">‹</button>
+      <button class="daytitle" data-a="open-cal">📅 ${L.dayLabel(day)}${isToday ? ' · ' + tr('сегодня') : ''}</button>
+      <button class="arrow" data-a="week-next" aria-label="${tr('Следующая неделя')}" ${L.addDays(ws, 7) > tk ? 'disabled' : ''}>›</button></div>
       <div class="strip">${strip}</div>
-      ${isToday ? '' : '<div class="chips"><button class="chip" data-a="day-today">↩ К сегодня</button></div>'}`;
+      ${isToday ? '' : `<div class="chips"><button class="chip" data-a="day-today">↩ ${tr('К сегодня')}</button></div>`}`;
 
     if (info.off) {
-      html += `<div class="card daybox"><div class="row"><b>🌙 Выходной</b><span>серия заморожена</span></div>
-        <div class="small muted" style="margin-top:6px">Обязательные пункты сегодня не нужны. Серия не обрывается и не растёт. Если что-то сделаешь, запишется как обычно.</div></div>`;
+      html += `<div class="card daybox"><div class="row"><b>🌙 ${tr('Выходной')}</b><span>${tr('серия заморожена')}</span></div>
+        <div class="small muted" style="margin-top:6px">${tr('Обязательные пункты сегодня не нужны. Серия не обрывается и не растёт. Если что-то сделаешь, запишется как обычно.')}</div></div>`;
     } else if (info.reqTotal > 0) {
-      html += `<div class="card daybox"><div class="row"><b>Минимум дня</b><span>${info.reqDone} из ${info.reqTotal}${info.complete ? ' ✓' : ''}</span></div>
+      html += `<div class="card daybox" data-k="day" data-d="${day}"><div class="row"><b>${tr('Минимум дня')}</b><span>${tr('{a} из {b}', { a: info.reqDone, b: info.reqTotal })}${info.complete ? ' ✓' : ''}</span></div>
         ${bar(info.reqDone, info.reqTotal, 'var(--accent)')}
-        <div class="small muted" style="margin-top:6px">${info.complete ? 'Всё обязательное выполнено — серия идёт.' : 'Закрой все обязательные пункты, чтобы день засчитался в серию.'}</div></div>`;
+        <div class="small muted" style="margin-top:6px">${info.complete ? tr('Всё обязательное выполнено — серия идёт.') : tr('Закрой все обязательные пункты, чтобы день засчитался в серию.')}</div></div>`;
     }
 
     ['study', 'habit'].forEach((kind) => {
       const rows = info.rows.filter((r) => r.act.kind === kind && !r.act.archived);
       if (!rows.length) return;
-      html += `<h2>${KIND[kind]}</h2>` + rows.map(actCard).join('');
+      html += `<h2>${tr(KIND[kind])}</h2>` + rows.map(actCard).join('');
     });
-    if (!info.rows.length) html += `<div class="empty">Пока нет активностей. Добавь их в настройках.</div>`;
+    if (!info.rows.length) html += `<div class="empty">${tr('Пока нет активностей. Добавь их в настройках.')}</div>`;
 
     const list = state.entries.filter((e) => e.d === day).sort((x, y) => y.t - x.t);
     if (list.length) {
-      html += `<h2>Журнал дня</h2><div class="card">` + list.map((e) => {
+      html += `<h2>${tr('Журнал дня')}</h2><div class="card">` + list.map((e) => {
         const a = actById(e.a);
         const time = e.t && !e.auto ? new Date(e.t).toTimeString().slice(0, 5) : '';
-        const what = a ? esc(label(a)) : 'Удалённая активность';
-        const plus = e.n > 0 ? `+${L.fmtMin(e.m)}` : `${L.fmtMin(e.m)} без %`;
-        const sub = [e.tag ? esc(e.tag) : '', e.auto ? 'автозаполнение' : ''].filter(Boolean).join(' · ');
-        return `<div class="log"><time>${time}</time><div class="what">${what}${sub ? `<small>${sub}</small>` : ''}</div><span>${plus}</span><button class="del" data-a="del" data-id="${e.id}" aria-label="Удалить">✕</button></div>`;
+        const what = a ? esc(label(a)) : tr('Удалённая активность');
+        const plus = e.n > 0 ? `+${L.fmtMin(e.m)}` : `${L.fmtMin(e.m)} ${tr('без %')}`;
+        const sub = [e.tag ? esc(e.tag) : '', e.auto ? tr('автозаполнение') : ''].filter(Boolean).join(' · ');
+        return `<div class="log"><time>${time}</time><div class="what">${what}${sub ? `<small>${sub}</small>` : ''}</div><span>${plus}</span><button class="del" data-a="del" data-id="${e.id}" aria-label="${tr('Удалить')}">✕</button></div>`;
       }).join('') + `</div>`;
     }
     return html;
@@ -308,7 +328,7 @@
     const items = rep.acts.filter((x) => (ui.kind === 'all' || x.act.kind === ui.kind) && x.m > 0).sort((a, b) => b.m - a.m);
     const total = items.reduce((s, x) => s + x.m, 0);
     if (!total) return '';
-    return `<h2>Баланс времени</h2><div class="card">` +
+    return `<h2>${tr('Баланс времени')}</h2><div class="card">` +
       items.map((x) => `<div class="share"><span><span class="dot" style="--c:${x.act.color}"></span>${esc(label(x.act))}</span><span>${L.fmtMin(x.m)} · ${Math.round((x.m / total) * 100)}%</span></div>`).join('') + `</div>`;
   }
 
@@ -316,24 +336,24 @@
     const a = x.act;
     const daily = a.period === 'day';
     let rows = '';
-    rows += `<div class="kv"><span>Подходов</span><span>${Math.round(x.n * 100) / 100}</span></div>`;
-    rows += `<div class="kv"><span>Время</span><span>${L.fmtMin(x.m)}</span></div>`;
-    rows += `<div class="kv"><span>Суммарно, %</span><span>${pct(x.pctSum)}</span></div>`;
-    if (x.completion !== null) rows += `<div class="kv"><span>Выполнение нормы</span><span>${pct(x.completion)}</span></div>`;
+    rows += `<div class="kv"><span>${tr('Подходов')}</span><span>${Math.round(x.n * 100) / 100}</span></div>`;
+    rows += `<div class="kv"><span>${tr('Время')}</span><span>${L.fmtMin(x.m)}</span></div>`;
+    rows += `<div class="kv"><span>${tr('Суммарно, %')}</span><span>${pct(x.pctSum)}</span></div>`;
+    if (x.completion !== null) rows += `<div class="kv"><span>${tr('Выполнение нормы')}</span><span>${pct(x.completion)}</span></div>`;
     if (daily && x.applicable > 0) {
-      rows += `<div class="kv"><span>Дней с выполненной нормой</span><span>${x.daysDone} / ${x.applicable}</span></div>`;
-      rows += `<div class="kv"><span>В среднем за день</span><span>${pct(x.avgPct)}</span></div>`;
+      rows += `<div class="kv"><span>${tr('Дней с выполненной нормой')}</span><span>${x.daysDone} / ${x.applicable}</span></div>`;
+      rows += `<div class="kv"><span>${tr('В среднем за день')}</span><span>${pct(x.avgPct)}</span></div>`;
     }
     if (x.weeks.length) {
-      rows += `<div class="sub">По неделям</div>` + x.weeks.map((w) => {
+      rows += `<div class="sub">${tr('По неделям')}</div>` + x.weeks.map((w) => {
         const d = L.parseKey(w.start);
-        return `<div class="kv"><span>с ${d.getDate()} ${L.MONTHS_S[d.getMonth()]}</span><span>${w.n} / ${w.goal}${w.done ? ' ✓' : ''}</span></div>`;
+        return `<div class="kv"><span>${tr('с {d}', { d: d.getDate() + ' ' + L.MONTHS_S[d.getMonth()] })}</span><span>${w.n} / ${w.goal}${w.done ? ' ✓' : ''}</span></div>`;
       }).join('');
     }
     const tags = Object.keys(x.tags).filter((t) => x.tags[t].m > 0 || x.tags[t].n > 0).sort((p, q) => x.tags[q].m - x.tags[p].m);
     if (tags.length > 1 || (tags.length === 1 && tags[0] !== '')) {
-      rows += `<div class="sub">По темам</div>` + tags.map((t) =>
-        `<div class="kv"><span>${t ? esc(t) : 'без темы'}</span><span>${L.fmtMin(x.tags[t].m)}</span></div>`).join('');
+      rows += `<div class="sub">${tr('По темам')}</div>` + tags.map((t) =>
+        `<div class="kv"><span>${t ? esc(t) : tr('без темы')}</span><span>${L.fmtMin(x.tags[t].m)}</span></div>`).join('');
     }
     return `<details class="card"><summary><span class="dot" style="--c:${a.color}"></span><span class="nm">${esc(label(a))}</span>
       <span class="vals"><b>${L.fmtMin(x.m)}</b>${pct(x.pctSum)}</span></summary><div class="body">${rows}</div></details>`;
@@ -348,15 +368,15 @@
     const body = rows.map((r) => {
       let left, right = r.minutes > 0 ? `${L.fmtMin(r.minutes)} · ${pct(r.pctSum)}` : '—';
       if (unit === 'day') {
-        const mark = r.status === 'ok' ? ' <span class="okm">✓</span>' : r.status === 'miss' ? ' <span class="missm">✗</span>' : r.status === 'off' ? ' <span class="offm">выходной</span>' : '';
+        const mark = r.status === 'ok' ? ' <span class="okm">✓</span>' : r.status === 'miss' ? ' <span class="missm">✗</span>' : r.status === 'off' ? ` <span class="offm">${tr('выходной')}</span>` : '';
         left = L.dayLabel(r.from) + mark;
       } else {
         left = L.periodLabel('week', null, r.from, r.to);
-        if (r.reqDays) right += ` · дн. ${r.okDays}/${r.reqDays}`;
+        if (r.reqDays) right += ` · ${tr('дн.')} ${r.okDays}/${r.reqDays}`;
       }
       return `<div class="kv"><span>${left}</span><span>${right}</span></div>`;
     }).join('');
-    return `<details class="card" ${ui.period === 'week' ? 'open' : ''}><summary><span class="nm">${unit === 'day' ? 'По дням' : 'По неделям'}</span><span class="vals">${rows.length}</span></summary><div class="body">${body}</div></details>`;
+    return `<details class="card" ${ui.period === 'week' ? 'open' : ''}><summary><span class="nm">${unit === 'day' ? tr('По дням') : tr('По неделям')}</span><span class="vals">${rows.length}</span></summary><div class="body">${body}</div></details>`;
   }
 
   function viewStats() {
@@ -364,40 +384,40 @@
     const pr = L.periodRange(ui.period, ui.anchor, state, idx, tk);
     const rep = L.report(state, idx, pr.from, pr.to, tk);
     const st = L.streaks(state, idx, tk);
-    const P = [['day', 'День'], ['week', 'Неделя'], ['month', 'Месяц'], ['all', 'Всё время']];
+    const P = [['day', tr('День')], ['week', tr('Неделя')], ['month', tr('Месяц')], ['all', tr('Всё время')]];
 
     let html = `<div class="seg">${P.map((p) => `<button class="${ui.period === p[0] ? 'on' : ''}" data-a="period" data-v="${p[0]}">${p[1]}</button>`).join('')}</div>`;
     if (ui.period !== 'all') {
       const nextDisabled = L.shiftAnchor(ui.period, ui.anchor, 1) > tk && pr.to >= tk;
-      html += `<div class="daynav" style="margin-bottom:12px"><button class="arrow" data-a="p-prev" aria-label="Назад">‹</button>
+      html += `<div class="daynav" style="margin-bottom:12px"><button class="arrow" data-a="p-prev" aria-label="${tr('Назад')}">‹</button>
         <button class="daytitle" data-a="p-pick">📅 ${esc(cap(L.periodLabel(ui.period, ui.anchor, pr.from, pr.to)))}</button>
-        <button class="arrow" data-a="p-next" aria-label="Вперёд" ${nextDisabled ? 'disabled' : ''}>›</button></div>`;
+        <button class="arrow" data-a="p-next" aria-label="${tr('Вперёд')}" ${nextDisabled ? 'disabled' : ''}>›</button></div>`;
     } else {
       html += `<div class="muted small" style="margin:0 2px 10px">${L.fmtDate(pr.from)} — ${L.fmtDate(pr.to)}</div>`;
     }
 
-    if (rep.days === 0) return html + `<div class="empty">За этот период данных нет</div>`;
+    if (rep.days === 0) return html + `<div class="empty">${tr('За этот период данных нет')}</div>`;
 
     const K = rep.kinds;
     const grp = (name, g, all) => `<div class="grp ${all ? 'all' : ''}"><div class="gt"><span>${name}</span><b>${L.fmtMin(g.minutes)}</b></div>
-      <div class="gs">${pct(g.pctSum)} суммарно · норма ${g.completion === null ? '—' : pct(g.completion)}</div></div>`;
-    html += `<div class="card">${grp('Учёба', K.study)}${grp('Привычки', K.habit)}${grp('Вместе', K.all, true)}</div>`;
+      <div class="gs">${pct(g.pctSum)} ${tr('суммарно')} · ${tr('норма')} ${g.completion === null ? '—' : pct(g.completion)}</div></div>`;
+    html += `<div class="card">${grp(tr('Учёба'), K.study)}${grp(tr('Привычки'), K.habit)}${grp(tr('Вместе'), K.all, true)}</div>`;
 
     const info = [];
-    if (rep.days > 1) info.push(['Прошло дней', rep.days], ['В среднем в день', L.fmtMin(K.all.minutes / rep.days)]);
-    info.push(['Дней с полным минимумом', rep.reqDays ? `${rep.okDays} из ${rep.reqDays}` : '—']);
-    if (rep.offDays > 0) info.push(['Выходных дней (серия заморожена)', rep.offDays]);
-    info.push(['Серия сейчас / рекорд', `${st.current} / ${st.best} дн.`]);
+    if (rep.days > 1) info.push([tr('Прошло дней'), rep.days], [tr('В среднем в день'), L.fmtMin(K.all.minutes / rep.days)]);
+    info.push([tr('Дней с полным минимумом'), rep.reqDays ? tr('{a} из {b}', { a: rep.okDays, b: rep.reqDays }) : '—']);
+    if (rep.offDays > 0) info.push([tr('Выходных дней (серия заморожена)'), rep.offDays]);
+    info.push([tr('Серия сейчас / рекорд'), `${st.current} / ${st.best} ${tr('дн.')}`]);
     html += `<div class="card">${info.map((r) => `<div class="kv"><span>${r[0]}</span><span>${r[1]}</span></div>`).join('')}</div>`;
-    html += `<div class="muted small" style="margin:0 4px 6px">«Суммарно» — все подходы в процентах (100% = один подход, сверх нормы тоже считается). «Норма» — выполнение плана, не больше 100%.</div>`;
+    html += `<div class="muted small" style="margin:0 4px 6px">${tr('«Суммарно» — все подходы в процентах (100% = один подход, сверх нормы тоже считается). «Норма» — выполнение плана, не больше 100%.')}</div>`;
 
-    const KT = [['all', 'Вместе'], ['study', 'Учёба'], ['habit', 'Привычки']];
-    html += `<h2>Подробнее</h2><div class="seg">${KT.map((p) => `<button class="${ui.kind === p[0] ? 'on' : ''}" data-a="ckind" data-v="${p[0]}">${p[1]}</button>`).join('')}</div>`;
+    const KT = [['all', tr('Вместе')], ['study', tr('Учёба')], ['habit', tr('Привычки')]];
+    html += `<h2>${tr('Подробнее')}</h2><div class="seg">${KT.map((p) => `<button class="${ui.kind === p[0] ? 'on' : ''}" data-a="ckind" data-v="${p[0]}">${p[1]}</button>`).join('')}</div>`;
 
     html += balanceBlock(rep);
     html += rowsCard(pr, idx, tk);
     const items = rep.acts.filter((x) => ui.kind === 'all' || x.act.kind === ui.kind);
-    if (items.length) html += `<h2>По активностям</h2>` + items.map(detailCard).join('');
+    if (items.length) html += `<h2>${tr('По активностям')}</h2>` + items.map(detailCard).join('');
     return html;
   }
 
@@ -405,43 +425,45 @@
   function viewSettings() {
     const act = state.activities;
     const row = (a, i) => `<div class="setrow ${a.archived ? 'arch' : ''}"><span class="dot" style="--c:${a.color}"></span>
-      <div class="nm">${esc(label(a))}<small>${KIND[a.kind]} · ${a.block} мин × ${a.goal} ${a.period === 'day' ? 'в день' : 'в неделю'}${a.archived ? ' · в архиве' : ''}</small></div>
-      <button class="mini" data-a="up" data-id="${a.id}" ${i === 0 ? 'disabled' : ''} aria-label="Выше">↑</button>
-      <button class="mini" data-a="down" data-id="${a.id}" ${i === act.length - 1 ? 'disabled' : ''} aria-label="Ниже">↓</button>
-      <button class="mini" data-a="edit" data-id="${a.id}" aria-label="Изменить">✎</button></div>`;
+      <div class="nm">${esc(label(a))}<small>${tr(KIND[a.kind])} · ${a.block} ${tr('мин')} × ${a.goal} ${a.period === 'day' ? tr('в день') : tr('в неделю')}${a.archived ? ' · ' + tr('в архиве') : ''}</small></div>
+      <button class="mini" data-a="up" data-id="${a.id}" ${i === 0 ? 'disabled' : ''} aria-label="${tr('Выше')}">↑</button>
+      <button class="mini" data-a="down" data-id="${a.id}" ${i === act.length - 1 ? 'disabled' : ''} aria-label="${tr('Ниже')}">↓</button>
+      <button class="mini" data-a="edit" data-id="${a.id}" aria-label="${tr('Изменить')}">✎</button></div>`;
     const th = state.settings.theme;
     const themes = THEMES.map((t) => `<button class="theme ${th === t.id ? 'on' : ''}" data-a="theme" data-v="${t.id}" style="--pb:${t.pv[0]};--pc:${t.pv[1]};--pa:${t.pv[2]}">
-      <span class="pv"></span>${t.name}${t.premium && !state.settings.pro ? ' 🔒' : ''}</button>`).join('');
-    const last = state.settings.lastExport ? L.fmtDate(state.settings.lastExport) : 'ещё не делалась';
-    return `<h2>Активности</h2><div class="card">${act.map(row).join('') || '<div class="empty">Пусто</div>'}
-      <button class="btn ghost full" data-a="new">+ Новая активность</button></div>
-      <h2>Тема оформления</h2><div class="themes">${themes}</div>
-      <h2>Данные</h2><div class="card">
-        <div class="small muted">Всё хранится только на этом телефоне. Если очистишь данные браузера — история пропадёт, поэтому иногда делай копию.</div>
-        <button class="btn ghost full" data-a="export">Скачать копию (JSON)</button>
-        <button class="btn ghost full" data-a="import">Загрузить копию</button>
-        <button class="btn danger full" data-a="reset">Стереть всё</button>
-        <div class="small muted" style="margin-top:10px">Записей: ${state.entries.length} · последняя копия: ${last}</div></div>`;
+      <span class="pv"></span>${tr(t.name)}${t.premium && !state.settings.pro ? ' 🔒' : ''}</button>`).join('');
+    const last = state.settings.lastExport ? L.fmtDate(state.settings.lastExport) : tr('ещё не делалась');
+    const langs = LANGS.map((l) => `<button class="theme ${LANG === l[0] ? 'on' : ''}" data-a="lang" data-v="${l[0]}">${l[1]}</button>`).join('');
+    return `<h2>${tr('Активности')}</h2><div class="card">${act.map(row).join('') || `<div class="empty">${tr('Пусто')}</div>`}
+      <button class="btn ghost full" data-a="new">+ ${tr('Новая активность')}</button></div>
+      <h2>${tr('Язык')}</h2><div class="themes">${langs}</div>
+      <h2>${tr('Тема оформления')}</h2><div class="themes">${themes}</div>
+      <h2>${tr('Данные')}</h2><div class="card">
+        <div class="small muted">${tr('Всё хранится только на этом телефоне. Если очистишь данные браузера — история пропадёт, поэтому иногда делай копию.')}</div>
+        <button class="btn ghost full" data-a="export">${tr('Скачать копию (JSON)')}</button>
+        <button class="btn ghost full" data-a="import">${tr('Загрузить копию')}</button>
+        <button class="btn danger full" data-a="reset">${tr('Стереть всё')}</button>
+        <div class="small muted" style="margin-top:10px">${tr('Записей: {n} · последняя копия: {d}', { n: state.entries.length, d: last })}</div></div>`;
   }
 
   /* ---------------- шторки ---------------- */
   function sheetTag(s) {
     const a = actById(s.id);
     const last = state.settings.lastTag[a.id];
-    return `<h3>${esc(label(a))}</h3><p class="hint">Что именно делал(а)?${s.n > 1 ? ' Подходов: ' + s.n : ''}</p>
+    return `<h3>${esc(label(a))}</h3><p class="hint">${tr('Что именно делал(а)?')}${s.n > 1 ? ' ' + tr('Подходов: {n}', { n: s.n }) : ''}</p>
       <div class="chipgrid">${a.tags.map((t, i) => `<button class="${t === last ? 'on' : ''}" data-a="pick-tag" data-i="${i}">${esc(t)}</button>`).join('')}
-      <button data-a="pick-tag" data-i="-1">Без темы</button><button data-a="tag-new-pick">+ Новая тема</button></div>
-      <div class="actions"><button class="btn ghost" data-a="sheet-close">Отмена</button></div>`;
+      <button data-a="pick-tag" data-i="-1">${tr('Без темы')}</button><button data-a="tag-new-pick">+ ${tr('Новая тема')}</button></div>
+      <div class="actions"><button class="btn ghost" data-a="sheet-close">${tr('Отмена')}</button></div>`;
   }
 
   function sheetEarly(s) {
     const a = actById(s.id);
-    return `<h3>Подход ещё не набран</h3><p class="hint">Прошло ${s.min} мин из ${a.block}. Минимум не достигнут — как записать?</p>
+    return `<h3>${tr('Подход ещё не набран')}</h3><p class="hint">${tr('Прошло {m} мин из {b}. Минимум не достигнут — как записать?', { m: s.min, b: a.block })}</p>
       <div class="actions" style="flex-direction:column">
-        <button class="btn" data-a="early-block">Засчитать как подход (+${pct(100 / a.goal)})</button>
-        <button class="btn ghost" data-a="early-minutes">Записать только ${s.min} мин, без процентов</button>
-        <button class="btn ghost" data-a="sheet-close">Продолжить таймер</button>
-        <button class="btn danger" data-a="early-cancel">Сбросить таймер</button></div>`;
+        <button class="btn" data-a="early-block">${tr('Засчитать как подход')} (+${pct(100 / a.goal)})</button>
+        <button class="btn ghost" data-a="early-minutes">${tr('Записать только {m} мин, без процентов', { m: s.min })}</button>
+        <button class="btn ghost" data-a="sheet-close">${tr('Продолжить таймер')}</button>
+        <button class="btn danger" data-a="early-cancel">${tr('Сбросить таймер')}</button></div>`;
   }
 
   function dateBtn(field, value) {
@@ -451,52 +473,52 @@
   function sheetEdit(s) {
     const d = s.draft, isNew = !s.id;
     const sw = COLORS.map((c) => `<label style="--c:${c}"><input type="radio" name="color" data-f="color" value="${c}" ${c === d.color ? 'checked' : ''}><span></span></label>`).join('');
-    const tags = d.tags.map((t, i) => `<span class="tg">${esc(t)}<button data-a="tag-del" data-i="${i}" aria-label="Убрать тему">✕</button></span>`).join('');
-    return `<h3>${isNew ? 'Новая активность' : 'Изменить активность'}</h3>
-      <label class="f">Значок и название</label>
-      <div class="namerow"><button class="iconbtn ${d.icon ? '' : 'empty'}" data-a="pick-icon" aria-label="Выбрать значок">${d.icon ? esc(d.icon) : '＋'}</button>
+    const tags = d.tags.map((t, i) => `<span class="tg">${esc(t)}<button data-a="tag-del" data-i="${i}" aria-label="${tr('Убрать тему')}">✕</button></span>`).join('');
+    return `<h3>${isNew ? tr('Новая активность') : tr('Изменить активность')}</h3>
+      <label class="f">${tr('Значок и название')}</label>
+      <div class="namerow"><button class="iconbtn ${d.icon ? '' : 'empty'}" data-a="pick-icon" aria-label="${tr('Выбрать значок')}">${d.icon ? esc(d.icon) : '＋'}</button>
       <input type="text" data-f="name" value="${esc(d.name)}" maxlength="40"></div>
-      <div class="two"><div><label class="f">Тип</label><select data-f="kind"><option value="study" ${d.kind === 'study' ? 'selected' : ''}>Учёба</option><option value="habit" ${d.kind === 'habit' ? 'selected' : ''}>Привычка</option></select></div>
-      <div><label class="f">Один подход, мин</label><input type="number" data-f="block" min="1" max="600" value="${esc(d.block)}" inputmode="numeric"></div></div>
-      <div class="two"><div><label class="f">Норма (подходов)</label><input type="number" data-f="goal" min="1" max="50" value="${esc(d.goal)}" inputmode="numeric"></div>
-      <div><label class="f">Период нормы</label><select data-f="period"><option value="day" ${d.period === 'day' ? 'selected' : ''}>в день</option><option value="week" ${d.period === 'week' ? 'selected' : ''}>в неделю</option></select></div></div>
-      <label class="f">Темы (необязательно)</label>
-      <div class="tagbox">${tags}<button class="tg add" data-a="tag-add">+ Тема</button></div>
-      <label class="f">${isNew ? 'С какого дня считать' : 'Считать с даты'}</label>${dateBtn('from', d.from)}
-      ${isNew ? '<p class="hint" style="margin:6px 0 0">Если выбрать прошедшую дату, приложение предложит заполнить прошедшие дни автоматически.</p>' : ''}
-      <label class="f">Цвет</label><div class="swatches">${sw}</div>
-      ${d.period === 'day' ? `<label class="check"><input type="checkbox" data-f="required" ${d.required ? 'checked' : ''}> Нужна для серии (дневная норма обязательна)</label>` : ''}
-      <p class="hint" style="margin-top:10px">Длина подхода влияет только на новые записи — старые не меняются.</p>
-      <div class="actions"><button class="btn" data-a="save-act" data-id="${s.id || ''}">Сохранить</button><button class="btn ghost" data-a="sheet-close">Отмена</button></div>
-      ${isNew ? '' : `<div class="actions"><button class="btn ghost" data-a="open-fill" data-id="${s.id}">Заполнить задним числом</button></div>
-      <div class="actions"><button class="btn ghost" data-a="archive" data-id="${s.id}">${actById(s.id).archived ? 'Вернуть из архива' : 'В архив'}</button><button class="btn danger" data-a="delete-act" data-id="${s.id}">Удалить</button></div>`}`;
+      <div class="two"><div><label class="f">${tr('Тип')}</label><select data-f="kind"><option value="study" ${d.kind === 'study' ? 'selected' : ''}>${tr('Учёба')}</option><option value="habit" ${d.kind === 'habit' ? 'selected' : ''}>${tr('Привычка')}</option></select></div>
+      <div><label class="f">${tr('Один подход, мин')}</label><input type="number" data-f="block" min="1" max="600" value="${esc(d.block)}" inputmode="numeric"></div></div>
+      <div class="two"><div><label class="f">${tr('Норма (подходов)')}</label><input type="number" data-f="goal" min="1" max="50" value="${esc(d.goal)}" inputmode="numeric"></div>
+      <div><label class="f">${tr('Период нормы')}</label><select data-f="period"><option value="day" ${d.period === 'day' ? 'selected' : ''}>${tr('в день')}</option><option value="week" ${d.period === 'week' ? 'selected' : ''}>${tr('в неделю')}</option></select></div></div>
+      <label class="f">${tr('Темы (необязательно)')}</label>
+      <div class="tagbox">${tags}<button class="tg add" data-a="tag-add">+ ${tr('Тема')}</button></div>
+      <label class="f">${isNew ? tr('С какого дня считать') : tr('Считать с даты')}</label>${dateBtn('from', d.from)}
+      ${isNew ? `<p class="hint" style="margin:6px 0 0">${tr('Если выбрать прошедшую дату, приложение предложит заполнить прошедшие дни автоматически.')}</p>` : ''}
+      <label class="f">${tr('Цвет')}</label><div class="swatches">${sw}</div>
+      ${d.period === 'day' ? `<label class="check"><input type="checkbox" data-f="required" ${d.required ? 'checked' : ''}> ${tr('Нужна для серии (дневная норма обязательна)')}</label>` : ''}
+      <p class="hint" style="margin-top:10px">${tr('Длина подхода влияет только на новые записи — старые не меняются.')}</p>
+      <div class="actions"><button class="btn" data-a="save-act" data-id="${s.id || ''}">${tr('Сохранить')}</button><button class="btn ghost" data-a="sheet-close">${tr('Отмена')}</button></div>
+      ${isNew ? '' : `<div class="actions"><button class="btn ghost" data-a="open-fill" data-id="${s.id}">${tr('Заполнить задним числом')}</button></div>
+      <div class="actions"><button class="btn ghost" data-a="archive" data-id="${s.id}">${actById(s.id).archived ? tr('Вернуть из архива') : tr('В архив')}</button><button class="btn danger" data-a="delete-act" data-id="${s.id}">${tr('Удалить')}</button></div>`}`;
   }
 
   function sheetFill(s) {
     const a = actById(s.id), d = s.draft;
     const chips = L.WEEKDAYS.map((w, i) => `<button class="${d.days[i] ? 'on' : ''}" data-a="fill-wd" data-i="${i}">${w}</button>`).join('');
     const tagSel = a.tags.length
-      ? `<div><label class="f">Тема</label><select data-f="tag"><option value="">Без темы</option>${a.tags.map((t) => `<option value="${esc(t)}" ${d.tag === t ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></div>`
+      ? `<div><label class="f">${tr('Тема')}</label><select data-f="tag"><option value="">${tr('Без темы')}</option>${a.tags.map((t) => `<option value="${esc(t)}" ${d.tag === t ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></div>`
       : '<div></div>';
-    return `<h3>Заполнить задним числом</h3>
-      <p class="hint">«${esc(label(a))}»: приложение отметит выполненные подходы за выбранные дни, чтобы статистика не начиналась с нуля. Потом всё можно отменить.${a.period === 'day' && a.required !== false ? ' Если не заполнять, дни с даты начала без отметок будут считаться невыполненными, и серия обнулится.' : ''}</p>
-      <div class="two"><div><label class="f">С даты</label>${dateBtn('from', d.from)}</div><div><label class="f">По дату</label>${dateBtn('to', d.to)}</div></div>
-      <div class="two"><div><label class="f">Подходов в день (по ${a.block} мин)</label><input type="number" data-f="per" min="1" max="50" value="${esc(d.per)}" inputmode="numeric"></div>${tagSel}</div>
-      <label class="f">В какие дни недели</label><div class="wdchips">${chips}</div>
-      <label class="check"><input type="checkbox" data-f="skip" ${d.skip ? 'checked' : ''}> Не трогать дни, где уже есть записи</label>
+    return `<h3>${tr('Заполнить задним числом')}</h3>
+      <p class="hint">«${esc(label(a))}»: ${tr('приложение отметит выполненные подходы за выбранные дни, чтобы статистика не начиналась с нуля. Потом всё можно отменить.')}${a.period === 'day' && a.required !== false ? ' ' + tr('Если не заполнять, дни с даты начала без отметок будут считаться невыполненными, и серия обнулится.') : ''}</p>
+      <div class="two"><div><label class="f">${tr('С даты')}</label>${dateBtn('from', d.from)}</div><div><label class="f">${tr('По дату')}</label>${dateBtn('to', d.to)}</div></div>
+      <div class="two"><div><label class="f">${tr('Подходов в день (по {b} мин)', { b: a.block })}</label><input type="number" data-f="per" min="1" max="50" value="${esc(d.per)}" inputmode="numeric"></div>${tagSel}</div>
+      <label class="f">${tr('В какие дни недели')}</label><div class="wdchips">${chips}</div>
+      <label class="check"><input type="checkbox" data-f="skip" ${d.skip ? 'checked' : ''}> ${tr('Не трогать дни, где уже есть записи')}</label>
       <div class="preview" id="fill-preview"></div>
-      <div class="actions"><button class="btn" data-a="fill-go">Заполнить</button><button class="btn ghost" data-a="sheet-close">Не нужно</button></div>`;
+      <div class="actions"><button class="btn" data-a="fill-go">${tr('Заполнить')}</button><button class="btn ghost" data-a="sheet-close">${tr('Не нужно')}</button></div>`;
   }
 
   function sheetOff(s) {
     const o = state.off[s.day] || {}, all = o.all === true, acts = o.acts || [];
     const cand = state.activities.filter((a) => a.period === 'day' && a.required !== false && !a.archived && a.from <= s.day);
     const list = cand.map((a) => `<label class="check"><input type="checkbox" data-a="off-act" data-id="${a.id}" ${acts.indexOf(a.id) >= 0 ? 'checked' : ''} ${all ? 'disabled' : ''}> ${esc(label(a))}</label>`).join('');
-    return `<h3>🌙 Выходной · ${L.dayLabel(s.day)}</h3>
-      <p class="hint">В выходной серия замораживается: не обрывается и не растёт. Подходит для болезни и отдыха. Если что-то сделаешь, запишется как обычно.</p>
-      <button class="btn ${all ? 'ghost' : ''} full" data-a="off-all">${all ? 'Отменить выходной' : 'Сделать весь день выходным'}</button>
-      ${cand.length ? `<label class="f">Или отключить только часть пунктов на этот день</label>${list}` : ''}
-      <div class="actions"><button class="btn ghost" data-a="sheet-close">Готово</button></div>`;
+    return `<h3>🌙 ${tr('Выходной')} · ${L.dayLabel(s.day)}</h3>
+      <p class="hint">${tr('В выходной серия замораживается: не обрывается и не растёт. Подходит для болезни и отдыха. Если что-то сделаешь, запишется как обычно.')}</p>
+      <button class="btn ${all ? 'ghost' : ''} full" data-a="off-all">${all ? tr('Отменить выходной') : tr('Сделать весь день выходным')}</button>
+      ${cand.length ? `<label class="f">${tr('Или отключить только часть пунктов на этот день')}</label>${list}` : ''}
+      <div class="actions"><button class="btn ghost" data-a="sheet-close">${tr('Готово')}</button></div>`;
   }
 
   function renderSheet() {
@@ -521,40 +543,40 @@
         const fut = key > tk.slice(0, 7);
         return `<button class="${key === c.month.slice(0, 7) ? 'cur' : ''}" data-a="cal-month" data-v="${i}" ${fut ? 'disabled' : ''}>${cap(nm)}</button>`;
       }).join('');
-      return `<div class="daynav"><button class="arrow" data-a="cal-prev" aria-label="Прошлый год">‹</button><div class="daytitle static">${y}</div>
-        <button class="arrow" data-a="cal-next" aria-label="Следующий год" ${y >= +tk.slice(0, 4) ? 'disabled' : ''}>›</button></div>
+      return `<div class="daynav"><button class="arrow" data-a="cal-prev" aria-label="${tr('Прошлый год')}">‹</button><div class="daytitle static">${y}</div>
+        <button class="arrow" data-a="cal-next" aria-label="${tr('Следующий год')}" ${y >= +tk.slice(0, 4) ? 'disabled' : ''}>›</button></div>
         <div class="mgrid">${cells}</div>
-        <div class="actions"><button class="btn ghost" data-a="dialog-close">Закрыть</button></div>`;
+        <div class="actions"><button class="btn ghost" data-a="dialog-close">${tr('Закрыть')}</button></div>`;
     }
     const grid = L.monthGrid(c.month).map((cell) => dayCell(cell.key, idx, { mark: c.mark, sel: c.sel, out: !cell.inMonth, action: 'cal-day' })).join('');
     let extra = '';
     if (c.mark) {
       const r = L.report(state, idx, c.month, L.monthEnd(c.month), tk);
-      extra = `<div class="legend"><span><i class="mk ok"></i>минимум выполнен</span><span><i class="mk miss"></i>не выполнен</span>${Object.keys(state.off).length ? '<span><i class="mk off"></i>выходной</span>' : ''}</div>` +
-        (r.reqDays ? `<div class="monthsum">${cap(L.MONTHS[m])}: минимум выполнен ${r.okDays} из ${r.reqDays} дн.</div>` : '');
+      extra = `<div class="legend"><span><i class="mk ok"></i>${tr('минимум выполнен')}</span><span><i class="mk miss"></i>${tr('не выполнен')}</span>${Object.keys(state.off).length ? `<span><i class="mk off"></i>${tr('выходной')}</span>` : ''}</div>` +
+        (r.reqDays ? `<div class="monthsum">${tr('{m}: минимум выполнен {a} из {b} дн.', { m: cap(L.MONTHS[m]), a: r.okDays, b: r.reqDays })}</div>` : '');
     }
-    return `<div class="daynav"><button class="arrow" data-a="cal-prev" aria-label="Прошлый месяц">‹</button>
+    return `<div class="daynav"><button class="arrow" data-a="cal-prev" aria-label="${tr('Прошлый месяц')}">‹</button>
       <button class="daytitle" data-a="cal-title">${cap(L.MONTHS[m])} ${y} ▾</button>
-      <button class="arrow" data-a="cal-next" aria-label="Следующий месяц" ${c.month.slice(0, 7) >= tk.slice(0, 7) ? 'disabled' : ''}>›</button></div>
+      <button class="arrow" data-a="cal-next" aria-label="${tr('Следующий месяц')}" ${c.month.slice(0, 7) >= tk.slice(0, 7) ? 'disabled' : ''}>›</button></div>
       <div class="wdays">${L.WEEKDAYS.map((w) => `<span>${w}</span>`).join('')}</div>
       <div class="calgrid">${grid}</div>${extra}
-      <div class="actions"><button class="btn ghost" data-a="cal-today">Сегодня</button><button class="btn ghost" data-a="dialog-close">Закрыть</button></div>`;
+      <div class="actions"><button class="btn ghost" data-a="cal-today">${tr('Сегодня')}</button><button class="btn ghost" data-a="dialog-close">${tr('Закрыть')}</button></div>`;
   }
 
   function promptHtml(c) {
     return `<h3>${esc(c.title)}</h3>
-      <div class="namerow"><button class="iconbtn ${c.icon ? '' : 'empty'}" data-a="tag-icon" aria-label="Выбрать значок">${c.icon ? esc(c.icon) : '＋'}</button>
+      <div class="namerow"><button class="iconbtn ${c.icon ? '' : 'empty'}" data-a="tag-icon" aria-label="${tr('Выбрать значок')}">${c.icon ? esc(c.icon) : '＋'}</button>
       <input type="text" id="dlg-input" maxlength="40" placeholder="${esc(c.placeholder || '')}" value="${esc(c.value || '')}" autocomplete="off"></div>
-      <p class="hint" style="margin:8px 0 0">Значок необязательный.</p>
-      <div class="actions"><button class="btn" data-a="prompt-ok">Добавить</button><button class="btn ghost" data-a="dialog-close">Отмена</button></div>`;
+      <p class="hint" style="margin:8px 0 0">${tr('Значок необязательный.')}</p>
+      <div class="actions"><button class="btn" data-a="prompt-ok">${tr('Добавить')}</button><button class="btn ghost" data-a="dialog-close">${tr('Отмена')}</button></div>`;
   }
 
   function emojiHtml() {
-    const cats = EMOJI.map((c) => `<div class="sub">${c[0]}</div><div class="emgrid">${c[1].map((e) => `<button data-a="emoji-pick" data-v="${e}">${e}</button>`).join('')}</div>`).join('');
-    return `<h3>Значок</h3><div class="emscroll">${cats}</div>
-      <label class="f">Свой значок: вставь любой с клавиатуры телефона</label>
+    const cats = EMOJI.map((c) => `<div class="sub">${tr(c[0])}</div><div class="emgrid">${c[1].map((e) => `<button data-a="emoji-pick" data-v="${e}">${e}</button>`).join('')}</div>`).join('');
+    return `<h3>${tr('Значок')}</h3><div class="emscroll">${cats}</div>
+      <label class="f">${tr('Свой значок: вставь любой с клавиатуры телефона')}</label>
       <div class="namerow"><input type="text" id="emoji-input" maxlength="16" placeholder="😀" autocomplete="off"><button class="btn" data-a="emoji-own">OK</button></div>
-      <div class="actions"><button class="btn ghost" data-a="emoji-none">Без значка</button><button class="btn ghost" data-a="dialog-close">Назад</button></div>`;
+      <div class="actions"><button class="btn ghost" data-a="emoji-none">${tr('Без значка')}</button><button class="btn ghost" data-a="dialog-close">${tr('Назад')}</button></div>`;
   }
 
   function applyIcon(v) {
@@ -595,7 +617,7 @@
   }
 
   function askTag(purpose) {
-    ui.dialog = { type: 'prompt', purpose, title: 'Новая тема', placeholder: 'Например: Грамматика', value: '', icon: '' };
+    ui.dialog = { type: 'prompt', purpose, title: tr('Новая тема'), placeholder: tr('Например: Грамматика'), value: '', icon: '' };
     render();
   }
 
@@ -614,7 +636,7 @@
     const m = {};
     document.querySelectorAll('#app [data-k]').forEach((el) => {
       const i = el.querySelector('.bar > i');
-      m[el.dataset.d + ':' + el.dataset.k] = { w: i ? i.style.width : null, done: el.dataset.done };
+      m[el.dataset.d + ':' + el.dataset.k] = { w: i ? i.style.width : null, done: el.dataset.done, n: el.dataset.n };
     });
     return m;
   }
@@ -625,11 +647,14 @@
       const i = el.querySelector('.bar > i');
       if (i && o.w && o.w !== i.style.width) {
         const to = i.style.width;
-        i.style.width = o.w;
-        void i.offsetWidth; // зафиксировать старую ширину, потом доехать до новой
-        i.style.width = to;
+        i.style.width = o.w; // сначала старая ширина, через два кадра новая: полоска доедет плавно
+        requestAnimationFrame(() => requestAnimationFrame(() => { i.style.width = to; }));
       }
-      if (o.done === '0' && el.dataset.done === '1') el.classList.add(el.dataset.k === 'streak' ? 'glow-gold' : 'glow-ok');
+      if (el.dataset.k === 'streak') {
+        if (o.done === '0' && el.dataset.done === '1') el.classList.add('glow-gold');
+      } else if (el.dataset.done === '1' && o.n !== undefined && Number(el.dataset.n) > Number(o.n)) {
+        el.classList.add('glow-ok'); // отметка в уже выполненной (или только что выполненной) активности
+      }
     });
   }
 
@@ -638,7 +663,7 @@
     const snap = ui.tab === 'today' ? readSnap() : null;
     $('app').innerHTML = ui.tab === 'today' ? viewToday() : ui.tab === 'stats' ? viewStats() : viewSettings();
     if (snap) playFx(snap);
-    const N = [['today', '✅', 'Сегодня'], ['stats', '📊', 'Статистика'], ['settings', '⚙️', 'Настройки']];
+    const N = [['today', '✅', tr('Сегодня')], ['stats', '📊', tr('Статистика')], ['settings', '⚙️', tr('Настройки')]];
     $('nav').innerHTML = N.map((n) => `<button class="${ui.tab === n[0] ? 'on' : ''}" data-a="tab" data-v="${n[0]}"><span>${n[1]}</span>${n[2]}</button>`).join('');
     renderSheet();
     renderDialog();
@@ -670,9 +695,9 @@
     const d = ui.sheet.draft;
     const name = String(d.name || '').trim();
     const block = Math.round(Number(d.block)), goal = Math.round(Number(d.goal));
-    if (!name) { toast('Введи название'); return null; }
-    if (!(block >= 1)) { toast('Длина подхода — минимум 1 минута'); return null; }
-    if (!(goal >= 1)) { toast('Норма — минимум 1 подход'); return null; }
+    if (!name) { toast(tr('Введи название')); return null; }
+    if (!(block >= 1)) { toast(tr('Длина подхода — минимум 1 минута')); return null; }
+    if (!(goal >= 1)) { toast(tr('Норма — минимум 1 подход')); return null; }
     const data = { icon: d.icon || '', name, block, goal, tags: d.tags.slice(), kind: d.kind, period: d.period, color: d.color, from: d.from || L.today(), required: !!d.required };
     let a;
     if (id) { a = actById(id); Object.assign(a, data); }
@@ -694,11 +719,11 @@
   function fillPlan() {
     const s = ui.sheet, dr = s.draft, a = actById(s.id);
     const per = Math.round(Number(dr.per));
-    if (!(per >= 1)) return { err: 'Укажи, сколько подходов в день' };
-    if (dr.from > dr.to) return { err: 'Начальная дата позже конечной' };
-    if (!dr.days.some(Boolean)) return { err: 'Выбери хотя бы один день недели' };
+    if (!(per >= 1)) return { err: tr('Укажи, сколько подходов в день') };
+    if (dr.from > dr.to) return { err: tr('Начальная дата позже конечной') };
+    if (!dr.days.some(Boolean)) return { err: tr('Выбери хотя бы один день недели') };
     const all = L.range(dr.from, dr.to);
-    if (all.length > 3660) return { err: 'Слишком большой период (максимум 10 лет)' };
+    if (all.length > 3660) return { err: tr('Слишком большой период (максимум 10 лет)') };
     const idx = L.index(state.entries), days = [];
     all.forEach((k) => {
       if (!dr.days[(L.parseKey(k).getDay() + 6) % 7]) return;
@@ -716,14 +741,14 @@
     el.className = 'preview';
     const total = p.days.length * p.per;
     el.textContent = p.days.length
-      ? `Будет добавлено: ${p.days.length} дн. × ${p.per} подх. = ${total} подх. (${L.fmtMin(total * p.block)})`
-      : 'Подходящих дней нет';
+      ? tr('Будет добавлено: {d} дн. × {p} подх. = {t} подх. ({m})', { d: p.days.length, p: p.per, t: total, m: L.fmtMin(total * p.block) })
+      : tr('Подходящих дней нет');
   }
 
   function doFill() {
     const s = ui.sheet, a = actById(s.id), p = fillPlan();
     if (p.err) { toast(p.err); return; }
-    if (!p.days.length) { toast('Нет подходящих дней: везде уже есть записи'); return; }
+    if (!p.days.length) { toast(tr('Нет подходящих дней: везде уже есть записи')); return; }
     const ids = [], tag = s.draft.tag || '', oldFrom = a.from;
     p.days.forEach((k) => {
       const id = uid(); ids.push(id);
@@ -731,7 +756,7 @@
     });
     if (s.draft.from < a.from) a.from = s.draft.from;
     ui.sheet = null; save(); render();
-    toast('Заполнено дней: ' + p.days.length, 'Отменить', () => {
+    toast(tr('Заполнено дней: {n}', { n: p.days.length }), tr('Отменить'), () => {
       state.entries = state.entries.filter((e) => ids.indexOf(e.id) < 0);
       a.from = oldFrom; save(); render();
     });
@@ -755,9 +780,10 @@
       try {
         const s = JSON.parse(rd.result);
         if (!valid(s)) throw new Error('bad');
-        if (!confirm('Заменить все текущие данные данными из файла? (Записей в файле: ' + s.entries.length + ')')) return;
-        state = normalize(s); save(); ui.day = L.today(); render(); toast('Данные загружены');
-      } catch (e) { toast('Файл не похож на копию этого приложения'); }
+        if (!confirm(tr('Заменить все текущие данные данными из файла? (Записей в файле: {n})', { n: s.entries.length }))) return;
+        if (!s.settings || !s.settings.lang) { s.settings = s.settings || {}; s.settings.lang = state.settings.lang; }
+        state = normalize(s); applyLang(); save(); ui.day = L.today(); render(); toast(tr('Данные загружены'));
+      } catch (e) { toast(tr('Файл не похож на копию этого приложения')); }
     };
     rd.readAsText(file);
   }
@@ -792,7 +818,7 @@
     'del': (el) => deleteEntry(el.dataset.id),
     'timer': (el) => startTimer(el.dataset.id),
     'timer-done': () => finishTimer(),
-    'timer-cancel': () => { if (confirm('Сбросить таймер? Время не будет записано.')) { setTimer(null); render(); } },
+    'timer-cancel': () => { if (confirm(tr('Сбросить таймер? Время не будет записано.'))) { setTimer(null); render(); } },
     'pick-tag': (el) => {
       const s = ui.sheet, a = actById(s.id), i = Number(el.dataset.i);
       ui.sheet = null;
@@ -826,11 +852,11 @@
     'cal-today': () => pickDate(L.today()),
     'prompt-ok': () => {
       const dg = ui.dialog, name = String(dg.value || '').trim().replace(/\s+/g, ' ');
-      if (!name) { toast('Напиши название темы'); return; }
+      if (!name) { toast(tr('Напиши название темы')); return; }
       const full = dg.icon ? dg.icon + ' ' + name : name;
       if (dg.purpose === 'tag-draft') {
         const tags = ui.sheet.draft.tags;
-        if (tags.some((t) => t.toLowerCase() === full.toLowerCase())) { toast('Такая тема уже есть'); return; }
+        if (tags.some((t) => t.toLowerCase() === full.toLowerCase())) { toast(tr('Такая тема уже есть')); return; }
         tags.push(full); ui.dialog = null; render();
       } else if (dg.purpose === 'tag-pick') {
         const s = ui.sheet, a = actById(s.id);
@@ -847,7 +873,7 @@
     'emoji-pick': (el) => applyIcon(el.dataset.v),
     'emoji-own': () => {
       const v = firstGlyph($('emoji-input').value);
-      if (!v) { toast('Вставь значок в поле'); return; }
+      if (!v) { toast(tr('Вставь значок в поле')); return; }
       applyIcon(v);
     },
     'emoji-none': () => applyIcon(''),
@@ -872,9 +898,10 @@
     'theme': (el) => {
       const t = THEMES.find((x) => x.id === el.dataset.v);
       if (!t) return;
-      if (t.premium && !state.settings.pro) { toast('Эта тема будет доступна позже'); return; }
+      if (t.premium && !state.settings.pro) { toast(tr('Эта тема будет доступна позже')); return; }
       state.settings.theme = t.id; save(); render();
     },
+    'lang': (el) => { state.settings.lang = el.dataset.v; applyLang(); save(); render(); },
     'up': (el) => move(el.dataset.id, -1),
     'down': (el) => move(el.dataset.id, 1),
     'new': () => openEdit(null),
@@ -895,7 +922,7 @@
     'archive': (el) => { const a = actById(el.dataset.id); a.archived = !a.archived; ui.sheet = null; save(); render(); },
     'delete-act': (el) => {
       const a = actById(el.dataset.id), n = state.entries.filter((e) => e.a === a.id).length;
-      if (!confirm('Удалить «' + a.name + '» вместе со всеми записями (' + n + ')? Это нельзя отменить. Если хочешь сохранить историю — лучше отправь в архив.')) return;
+      if (!confirm(tr('Удалить «{name}» вместе со всеми записями ({n})? Это нельзя отменить. Если хочешь сохранить историю — лучше отправь в архив.', { name: a.name, n: n }))) return;
       state.activities = state.activities.filter((x) => x.id !== a.id);
       state.entries = state.entries.filter((e) => e.a !== a.id);
       ui.sheet = null; save(); render();
@@ -903,9 +930,10 @@
     'export': exportData,
     'import': () => $('importFile').click(),
     'reset': () => {
-      if (!confirm('Стереть ВСЕ данные на этом устройстве? Сначала лучше сделать копию.')) return;
-      if (!confirm('Точно стереть? Это необратимо.')) return;
-      setTimer(null); state = normalize(seed()); save(); ui.day = L.today(); render();
+      if (!confirm(tr('Стереть ВСЕ данные на этом устройстве? Сначала лучше сделать копию.'))) return;
+      if (!confirm(tr('Точно стереть? Это необратимо.'))) return;
+      const keepLang = state.settings.lang;
+      setTimer(null); state = normalize(seed()); state.settings.lang = keepLang; applyLang(); save(); ui.day = L.today(); render();
     }
   };
 
@@ -959,5 +987,6 @@
     window.addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => {}); });
   }
 
+  applyLang();
   render();
 })();
