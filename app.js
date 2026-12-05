@@ -240,7 +240,7 @@
     if (r.skipped) sub = 'в этот день не обязательно' + (r.m > 0 ? ' · ' + sub : '');
     const timer = getTimer();
     const running = timer && timer.a === a.id;
-    return `<div class="card act" style="--c:${a.color}">
+    return `<div class="card act" style="--c:${a.color}" data-k="${a.id}" data-d="${ui.day}" data-done="${done ? 1 : 0}">
       <div class="act-top"><b>${esc(label(a))}</b><span class="meta ${done ? 'done' : ''}">${meta}${done ? ' ✓' : ''}</span></div>
       ${bar(val, a.goal, a.color)}
       <div class="act-sub">${sub}</div>
@@ -261,14 +261,17 @@
     let strip = '';
     for (let i = 0; i < 7; i++) strip += dayCell(L.addDays(ws, i), idx, { mark: true, sel: day, wd: true, action: 'day-set' });
 
-    let html = `<div class="daynav">
+    const isOffDay = !!(info.off || state.off[day]);
+    const streakDone = !info.off && info.reqTotal > 0 && info.complete;
+    let html = `<div class="toprow">
+      <div class="streakbox" data-k="streak" data-d="${day}" data-done="${streakDone ? 1 : 0}"><span class="sf">🔥</span><span class="sn">${st.current}</span><span class="sl">дн.<br>серия</span></div>
+      <button class="offbtn" data-a="open-off"><span>🌙 Выходной</span>${isOffDay ? '<small>изменить</small>' : ''}</button></div>
+      <div class="daynav">
       <button class="arrow" data-a="week-prev" aria-label="Прошлая неделя">‹</button>
       <button class="daytitle" data-a="open-cal">📅 ${L.dayLabel(day)}${isToday ? ' · сегодня' : ''}</button>
       <button class="arrow" data-a="week-next" aria-label="Следующая неделя" ${L.addDays(ws, 7) > tk ? 'disabled' : ''}>›</button></div>
       <div class="strip">${strip}</div>
-      <div class="chips"><span class="chip">🔥 серия ${st.current} дн.</span><span class="chip">рекорд ${st.best}</span><span class="chip">${L.fmtMin(info.minutes)} за день</span>
-      <button class="chip" data-a="open-off">${info.off || state.off[day] ? '🌙 Выходной: изменить' : '🌙 Выходной'}</button>
-      ${isToday ? '' : '<button class="chip" data-a="day-today">↩ К сегодня</button>'}</div>`;
+      ${isToday ? '' : '<div class="chips"><button class="chip" data-a="day-today">↩ К сегодня</button></div>'}`;
 
     if (info.off) {
       html += `<div class="card daybox"><div class="row"><b>🌙 Выходной</b><span>серия заморожена</span></div>
@@ -606,9 +609,35 @@
     } catch (e) { /* не страшно */ }
   }
 
+  // снимок полосок и «выполнено» до перерисовки, чтобы после неё полоска доехала плавно, а выполненное мягко подсветилось
+  function readSnap() {
+    const m = {};
+    document.querySelectorAll('#app [data-k]').forEach((el) => {
+      const i = el.querySelector('.bar > i');
+      m[el.dataset.d + ':' + el.dataset.k] = { w: i ? i.style.width : null, done: el.dataset.done };
+    });
+    return m;
+  }
+  function playFx(snap) {
+    document.querySelectorAll('#app [data-k]').forEach((el) => {
+      const o = snap[el.dataset.d + ':' + el.dataset.k];
+      if (!o) return;
+      const i = el.querySelector('.bar > i');
+      if (i && o.w && o.w !== i.style.width) {
+        const to = i.style.width;
+        i.style.width = o.w;
+        void i.offsetWidth; // зафиксировать старую ширину, потом доехать до новой
+        i.style.width = to;
+      }
+      if (o.done === '0' && el.dataset.done === '1') el.classList.add(el.dataset.k === 'streak' ? 'glow-gold' : 'glow-ok');
+    });
+  }
+
   function render() {
     applyTheme();
+    const snap = ui.tab === 'today' ? readSnap() : null;
     $('app').innerHTML = ui.tab === 'today' ? viewToday() : ui.tab === 'stats' ? viewStats() : viewSettings();
+    if (snap) playFx(snap);
     const N = [['today', '✅', 'Сегодня'], ['stats', '📊', 'Статистика'], ['settings', '⚙️', 'Настройки']];
     $('nav').innerHTML = N.map((n) => `<button class="${ui.tab === n[0] ? 'on' : ''}" data-a="tab" data-v="${n[0]}"><span>${n[1]}</span>${n[2]}</button>`).join('');
     renderSheet();

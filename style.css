@@ -83,6 +83,24 @@ h2 { font-size: 14px; margin: 22px 2px 8px; color: var(--muted); font-weight: 70
 .chip { background: var(--card); border: 1px solid var(--line); border-radius: 999px; padding: 4px 11px; font-size: 13px; }
 button.chip { color: var(--accent); font-weight: 600; border-color: var(--accent); }
 
+/* верхняя строка: серия слева, «Выходной» справа */
+.toprow { display: flex; align-items: stretch; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+.streakbox { display: flex; align-items: center; gap: 8px; padding: 8px 16px 8px 12px; border-radius: var(--r); background: var(--card); border: 1px solid var(--line); }
+.streakbox .sf { font-size: 30px; line-height: 1; }
+.streakbox .sn { font-size: 38px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
+.streakbox .sl { font-size: 13px; line-height: 1.2; color: var(--muted); font-weight: 600; }
+.offbtn { display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 118px; padding: 8px 14px; border-radius: var(--r);
+  background: var(--card); border: 1px solid var(--accent); color: var(--accent); font-size: 16px; font-weight: 700; }
+.offbtn small { font-size: 12px; font-weight: 600; opacity: .8; }
+.offbtn:active { background: var(--accent-soft); }
+
+/* мягкая подсветка на пару секунд: зелёная — закрыта привычка/учёба, жёлтая — закрыт день и серия выросла */
+@keyframes glowOk { 0% { box-shadow: 0 0 0 0 rgba(52,211,153,0); } 20% { box-shadow: 0 0 0 3px rgba(52,211,153,.45), 0 0 18px 2px rgba(52,211,153,.35); } 100% { box-shadow: 0 0 0 0 rgba(52,211,153,0); } }
+@keyframes glowGold { 0% { box-shadow: 0 0 0 0 rgba(250,204,21,0); } 20% { box-shadow: 0 0 0 3px rgba(250,204,21,.5), 0 0 18px 2px rgba(250,204,21,.4); } 100% { box-shadow: 0 0 0 0 rgba(250,204,21,0); } }
+.glow-ok { animation: glowOk 2.6s ease-out 1; }
+.glow-gold { animation: glowGold 2.6s ease-out 1; }
+@media (prefers-reduced-motion: reduce) { .bar > i { transition: none; } }
+
 /* ============ Календарные клетки (полоска недели и календарь) ============ */
 .strip { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; margin: 12px 0 4px; }
 .cd { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 6px 0; border-radius: var(--rs); background: none; }
@@ -117,7 +135,7 @@ button.chip { color: var(--accent); font-weight: 600; border-color: var(--accent
 .daybox .row { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
 .daybox b { font-size: 17px; }
 .bar { height: 10px; border-radius: 6px; background: var(--line); overflow: hidden; margin-top: 10px; }
-.bar > i { display: block; height: 100%; border-radius: 6px; background: var(--c, var(--accent)); transition: width .25s; }
+.bar > i { display: block; height: 100%; border-radius: 6px; background: var(--c, var(--accent)); transition: width .7s cubic-bezier(.22,.8,.3,1); }
 .bar.done > i { background: var(--ok); }
 .bar.thin { height: 5px; margin-top: 4px; }
 .bar.thin > i { background: var(--over); }

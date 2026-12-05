@@ -1,7 +1,7 @@
 /* Офлайн-режим. Файлы отдаются из кэша сразу, а в фоне обновляются,
    поэтому новая версия появляется при следующем открытии приложения.
    При большом обновлении можно поменять номер в CACHE. */
-const CACHE = 'habitstudy-v2';
+const CACHE = 'habitstudy-v3';
 const FILES = ['./', 'index.html', 'style.css', 'logic.js', 'app.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-180.png'];
 
 self.addEventListener('install', (e) => {
